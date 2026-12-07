@@ -61,11 +61,14 @@ function applyCorsHeaders(req, res) {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
 }
 
-function createGloworaServer(dbInstance = null) {
-  const db = dbInstance || initializeDatabase();
+function createGloworaRequestHandler(dbInstance = null) {
+  let db = dbInstance;
 
-  return http.createServer(async (req, res) => {
+  return async (req, res) => {
     try {
+      if (!db) {
+        db = initializeDatabase();
+      }
       applyCorsHeaders(req, res);
 
       if (req.method === 'OPTIONS') {
@@ -236,7 +239,13 @@ function createGloworaServer(dbInstance = null) {
         });
       }
     }
-  });
+  };
+}
+
+const appHandler = createGloworaRequestHandler();
+
+function createGloworaServer(dbInstance = null) {
+  return http.createServer(dbInstance ? createGloworaRequestHandler(dbInstance) : appHandler);
 }
 
 if (require.main === module) {
@@ -246,4 +255,6 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createGloworaServer, initializeDatabase };
+module.exports = appHandler;
+module.exports.createGloworaServer = createGloworaServer;
+module.exports.initializeDatabase = initializeDatabase;

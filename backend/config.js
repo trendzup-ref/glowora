@@ -25,19 +25,23 @@ function loadEnvFile(filePath) {
 
 loadEnvFile(path.join(ROOT_DIR, '.env'));
 
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const SESSION_SECRET = process.env.GLOWORA_SESSION_SECRET ||
-  (NODE_ENV === 'production'
+  (NODE_ENV === 'production' && !IS_VERCEL
     ? (() => { throw new Error('GLOWORA_SESSION_SECRET is required in production'); })()
-    : crypto.randomBytes(32).toString('hex'));
+    : crypto.createHash('sha256').update(ROOT_DIR + (process.env.VERCEL_URL || 'local-dev')).digest('hex'));
 
 module.exports = {
   ROOT_DIR,
   PORT: Number(process.env.PORT) || 3000,
   NODE_ENV,
   IS_PROD: NODE_ENV === 'production',
-  DB_PATH: path.resolve(ROOT_DIR, process.env.GLOWORA_DB_PATH || './data/glowora.db'),
-  UPLOADS_DIR: path.join(ROOT_DIR, 'assets', 'uploads'),
+  IS_VERCEL,
+  DB_PATH: process.env.GLOWORA_DB_PATH
+    ? path.resolve(ROOT_DIR, process.env.GLOWORA_DB_PATH)
+    : (IS_VERCEL ? path.join('/tmp', 'glowora.db') : path.resolve(ROOT_DIR, './data/glowora.db')),
+  UPLOADS_DIR: IS_VERCEL ? path.join('/tmp', 'uploads') : path.join(ROOT_DIR, 'assets', 'uploads'),
   SESSION_SECRET,
   SESSION_COOKIE_NAME: 'glowora_session',
   ADMIN_SESSION_COOKIE_NAME: 'glowora_admin_session',
