@@ -1,4 +1,4 @@
-const { getDb } = require('./connection');
+const { getDb, withTransaction } = require('./connection');
 
 const MIGRATIONS = [
   {
@@ -418,11 +418,30 @@ const MIGRATIONS = [
       CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_paypal_capture
         ON payments(paypal_capture_id) WHERE paypal_capture_id IS NOT NULL;
     `
+  },
+  {
+    version: 9,
+    name: '009_uploaded_assets',
+    up: `
+      CREATE TABLE IF NOT EXISTS uploaded_assets (
+        id TEXT PRIMARY KEY,
+        filename TEXT NOT NULL,
+        mime_type TEXT NOT NULL,
+        data_base64 TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `
   }
 ];
 
-function runMigrations(db = getDb()) {
-  db.exec(`
+function adaptMigrationSqlForPostgres(sql) {
+  return String(sql || '')
+    .replace(/\s+COLLATE\s+NOCASE/gi, '')
+    .replace(/ALTER\s+TABLE\s+(\w+)\s+ADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)/gi, 'ALTER TABLE $1 ADD COLUMN IF NOT EXISTS ');
+}
+
+async function runMigrations(db = getDb()) {
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       version INTEGER PRIMARY KEY,
       name TEXT NOT NULL,
@@ -430,33 +449,31 @@ function runMigrations(db = getDb()) {
     );
   `);
 
-  const applied = new Set(
-    db.prepare('SELECT version FROM schema_migrations').all().map(r => Number(r.version))
-  );
+  const appliedRows = await db.prepare('SELECT version FROM schema_migrations').all();
+  const applied = new Set(appliedRows.map(r => Number(r.version)));
 
   for (const mig of MIGRATIONS) {
     if (!applied.has(mig.version)) {
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        db.exec(mig.up);
-        db.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
+      const migSql = db.isPostgres ? adaptMigrationSqlForPostgres(mig.up) : mig.up;
+      await withTransaction(db, async (tx) => {
+        await tx.exec(migSql);
+        await tx.prepare('INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)')
           .run(mig.version, mig.name, new Date().toISOString());
-        db.exec('COMMIT');
-      } catch (err) {
-        try {
-          db.exec('ROLLBACK');
-        } catch (_) {
-          // ignore
-        }
-        throw err;
-      }
+      });
     }
   }
 }
 
 if (require.main === module) {
-  runMigrations();
-  console.log('Glowora database migrations applied successfully.');
+  runMigrations()
+    .then(() => {
+      console.log('Glowora database migrations applied successfully.');
+      process.exit(0);
+    })
+    .catch(err => {
+      console.error('Migration failed:', err);
+      process.exit(1);
+    });
 }
 
 module.exports = { runMigrations };

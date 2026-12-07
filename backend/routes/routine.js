@@ -1,13 +1,13 @@
-const { withTransaction } = require('../db/connection');
+﻿const { withTransaction } = require('../db/connection');
 const { generateOpaqueToken, readJsonBody, sendJson } = require('../security');
 const { requireAuth } = require('../middleware/auth');
 const { compareIngredients } = require('../services/catalogService');
 
-function loadUserRoutines(db, userId) {
-  const fetchPeriod = (period) => {
-    const routine = db.prepare('SELECT * FROM routines WHERE user_id = ? AND period = ?').get(userId, period);
+async function loadUserRoutines(db, userId) {
+  const fetchPeriod = async (period) => {
+    const routine = await db.prepare('SELECT * FROM routines WHERE user_id = ? AND period = ?').get(userId, period);
     if (!routine) return [];
-    const rows = db.prepare(`
+    const rows = await db.prepare(`
       SELECT ri.*, p.name AS product_name, p.image_url, p.price_cents, p.routine_step, p.how_to_use,
              b.name AS brand_name, c.name AS category_name
       FROM routine_items ri
@@ -34,17 +34,17 @@ function loadUserRoutines(db, userId) {
     }));
   };
 
-  const am = fetchPeriod('am');
-  const pm = fetchPeriod('pm');
+  const am = await fetchPeriod('am');
+  const pm = await fetchPeriod('pm');
 
-  const analyzePeriod = (items) => {
+  const analyzePeriod = async (items) => {
     const pids = items.map(i => i.prodId);
     if (pids.length === 0) return { cautions: [] };
     const placeholders = pids.map(() => '?').join(',');
-    const ingIds = db.prepare(`SELECT DISTINCT ingredient_id FROM product_ingredients WHERE product_id IN (${placeholders})`)
+    const ingIds = await db.prepare(`SELECT DISTINCT ingredient_id FROM product_ingredients WHERE product_id IN (${placeholders})`)
       .all(...pids).map(r => r.ingredient_id);
     if (ingIds.length < 2) return { cautions: [] };
-    const comp = compareIngredients(db, ingIds);
+    const comp = await compareIngredients(db, ingIds);
     return { cautions: comp.pairResults.filter(p => p.level === 'caution') };
   };
 
@@ -58,9 +58,9 @@ function loadUserRoutines(db, userId) {
   };
 }
 
-function getTrackingForDate(db, userId, trackDate) {
-  const { am, pm } = loadUserRoutines(db, userId);
-  const rows = db.prepare(`
+async function getTrackingForDate(db, userId, trackDate) {
+  const { am, pm } = await loadUserRoutines(db, userId);
+  const rows = await db.prepare(`
     SELECT period, product_id, completed, completed_at
     FROM routine_tracking
     WHERE user_id = ? AND track_date = ?
@@ -76,7 +76,7 @@ function getTrackingForDate(db, userId, trackDate) {
     return { ...item, completed: Boolean(t && t.completed), completedAt: t ? t.completed_at : null };
   });
 
-  const history = db.prepare(`
+  const history = await db.prepare(`
     SELECT track_date,
            SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) AS completed_steps,
            COUNT(*) AS total_logged
@@ -98,7 +98,7 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
 
   // GET /api/routines
   if (req.method === 'GET' && pathname === '/api/routines') {
-    return sendJson(res, 200, loadUserRoutines(db, req.user.id));
+    return sendJson(res, 200, await loadUserRoutines(db, req.user.id));
   }
 
   // PUT /api/routines/:period (replace/reorder list)
@@ -108,20 +108,20 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
     const items = Array.isArray(body.items) ? body.items : [];
     const now = new Date().toISOString();
 
-    withTransaction(db, () => {
-      let routine = db.prepare('SELECT id FROM routines WHERE user_id = ? AND period = ?').get(req.user.id, period);
+    await withTransaction(db, async (tx) => {
+      let routine = await tx.prepare('SELECT id FROM routines WHERE user_id = ? AND period = ?').get(req.user.id, period);
       if (!routine) {
         const rid = 'rtn-' + generateOpaqueToken(8);
-        db.prepare('INSERT INTO routines (id, user_id, period, title, updated_at) VALUES (?, ?, ?, ?, ?)')
+        await tx.prepare('INSERT INTO routines (id, user_id, period, title, updated_at) VALUES (?, ?, ?, ?, ?)')
           .run(rid, req.user.id, period, period === 'am' ? 'Morning Routine' : 'Evening Routine', now);
         routine = { id: rid };
       } else {
-        db.prepare('UPDATE routines SET updated_at = ? WHERE id = ?').run(now, routine.id);
+        await tx.prepare('UPDATE routines SET updated_at = ? WHERE id = ?').run(now, routine.id);
       }
 
-      db.prepare('DELETE FROM routine_items WHERE routine_id = ?').run(routine.id);
+      await tx.prepare('DELETE FROM routine_items WHERE routine_id = ?').run(routine.id);
 
-      const insertItem = db.prepare(`
+      const insertItem = tx.prepare(`
         INSERT INTO routine_items (id, routine_id, product_id, step_order, step_label, duration, purpose, usage_note)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
@@ -129,9 +129,9 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
       let order = 1;
       for (const item of items) {
         const pid = item.prodId || item.productId;
-        const prod = db.prepare('SELECT id, name, subtitle, how_to_use, routine_step FROM products WHERE id = ?').get(pid);
+        const prod = await tx.prepare('SELECT id, name, subtitle, how_to_use, routine_step FROM products WHERE id = ?').get(pid);
         if (!prod) continue;
-        insertItem.run(
+        await insertItem.run(
           'rit-' + generateOpaqueToken(8),
           routine.id,
           prod.id,
@@ -146,7 +146,7 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
 
     return sendJson(res, 200, {
       message: `${period.toUpperCase()} routine saved.`,
-      ...loadUserRoutines(db, req.user.id)
+      ...await loadUserRoutines(db, req.user.id)
     });
   }
 
@@ -155,23 +155,23 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
     const period = pathname.includes('/am/') ? 'am' : 'pm';
     const body = await readJsonBody(req);
     const prodId = String(body.productId || body.prodId || '');
-    const prod = db.prepare('SELECT * FROM products WHERE id = ?').get(prodId);
+    const prod = await db.prepare('SELECT * FROM products WHERE id = ?').get(prodId);
     if (!prod) return sendJson(res, 404, { error: 'Product not found.' });
 
     const now = new Date().toISOString();
-    withTransaction(db, () => {
-      let routine = db.prepare('SELECT id FROM routines WHERE user_id = ? AND period = ?').get(req.user.id, period);
+    await withTransaction(db, async (tx) => {
+      let routine = await tx.prepare('SELECT id FROM routines WHERE user_id = ? AND period = ?').get(req.user.id, period);
       if (!routine) {
         const rid = 'rtn-' + generateOpaqueToken(8);
-        db.prepare('INSERT INTO routines (id, user_id, period, title, updated_at) VALUES (?, ?, ?, ?, ?)')
+        await tx.prepare('INSERT INTO routines (id, user_id, period, title, updated_at) VALUES (?, ?, ?, ?, ?)')
           .run(rid, req.user.id, period, period === 'am' ? 'Morning Routine' : 'Evening Routine', now);
         routine = { id: rid };
       }
-      const exists = db.prepare('SELECT id FROM routine_items WHERE routine_id = ? AND product_id = ?').get(routine.id, prod.id);
+      const exists = await tx.prepare('SELECT id FROM routine_items WHERE routine_id = ? AND product_id = ?').get(routine.id, prod.id);
       if (exists) return;
 
-      const maxOrder = db.prepare('SELECT COALESCE(MAX(step_order), 0) AS mx FROM routine_items WHERE routine_id = ?').get(routine.id).mx;
-      db.prepare(`
+      const maxOrder = (await tx.prepare('SELECT COALESCE(MAX(step_order), 0) AS mx FROM routine_items WHERE routine_id = ?').get(routine.id)).mx;
+      await tx.prepare(`
         INSERT INTO routine_items (id, routine_id, product_id, step_order, step_label, duration, purpose, usage_note)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
@@ -184,12 +184,12 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
         prod.subtitle || prod.description,
         prod.how_to_use
       );
-      db.prepare('UPDATE routines SET updated_at = ? WHERE id = ?').run(now, routine.id);
+      await tx.prepare('UPDATE routines SET updated_at = ? WHERE id = ?').run(now, routine.id);
     });
 
     return sendJson(res, 200, {
       message: `Added ${prod.name} to ${period.toUpperCase()} routine.`,
-      ...loadUserRoutines(db, req.user.id)
+      ...await loadUserRoutines(db, req.user.id)
     });
   }
 
@@ -198,20 +198,20 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
     const parts = pathname.split('/');
     const period = parts[3];
     const prodId = decodeURIComponent(parts[5]);
-    const routine = db.prepare('SELECT id FROM routines WHERE user_id = ? AND period = ?').get(req.user.id, period);
+    const routine = await db.prepare('SELECT id FROM routines WHERE user_id = ? AND period = ?').get(req.user.id, period);
     if (routine) {
-      db.prepare('DELETE FROM routine_items WHERE routine_id = ? AND product_id = ?').run(routine.id, prodId);
+      await db.prepare('DELETE FROM routine_items WHERE routine_id = ? AND product_id = ?').run(routine.id, prodId);
     }
     return sendJson(res, 200, {
       message: 'Step removed.',
-      ...loadUserRoutines(db, req.user.id)
+      ...await loadUserRoutines(db, req.user.id)
     });
   }
 
   // GET /api/routine-tracking?date=YYYY-MM-DD
   if (req.method === 'GET' && pathname === '/api/routine-tracking') {
     const trackDate = (urlObj.searchParams.get('date') || new Date().toISOString().slice(0, 10)).slice(0, 10);
-    return sendJson(res, 200, getTrackingForDate(db, req.user.id, trackDate));
+    return sendJson(res, 200, await getTrackingForDate(db, req.user.id, trackDate));
   }
 
   // PUT /api/routine-tracking
@@ -220,8 +220,8 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
     const trackDate = String(body.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
 
     if (body.resetAll) {
-      db.prepare('DELETE FROM routine_tracking WHERE user_id = ? AND track_date = ?').run(req.user.id, trackDate);
-      return sendJson(res, 200, getTrackingForDate(db, req.user.id, trackDate));
+      await db.prepare('DELETE FROM routine_tracking WHERE user_id = ? AND track_date = ?').run(req.user.id, trackDate);
+      return sendJson(res, 200, await getTrackingForDate(db, req.user.id, trackDate));
     }
 
     const period = body.period === 'pm' ? 'pm' : 'am';
@@ -231,7 +231,7 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
 
     if (!prodId) return sendJson(res, 400, { error: 'productId is required.' });
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO routine_tracking (id, user_id, track_date, period, product_id, completed, completed_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id, track_date, period, product_id) DO UPDATE SET
@@ -239,7 +239,7 @@ async function handleRoutineRoutes(req, res, pathname, urlObj, db) {
         completed_at = excluded.completed_at
     `).run('trk-' + generateOpaqueToken(8), req.user.id, trackDate, period, prodId, completed, completedAt);
 
-    return sendJson(res, 200, getTrackingForDate(db, req.user.id, trackDate));
+    return sendJson(res, 200, await getTrackingForDate(db, req.user.id, trackDate));
   }
 
   return false;

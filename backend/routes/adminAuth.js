@@ -17,14 +17,14 @@ const {
 
 const adminAuthRateLimit = createRateLimiter({ windowMs: 60 * 1000, max: 15 });
 
-function createAdminSession(db, userId) {
+async function createAdminSession(db, userId) {
   const rawToken = generateOpaqueToken(32);
   const tokenHash = hashToken(rawToken);
   const sessionId = 'admsess-' + generateOpaqueToken(12);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + config.SESSION_TTL_MS).toISOString();
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
     VALUES (?, ?, ?, ?, ?)
   `).run(sessionId, userId, tokenHash, expiresAt, now.toISOString());
@@ -48,7 +48,7 @@ async function handleAdminAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 400, { error: 'Valid administrator email and password are required.' });
     }
 
-    const userRow = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const userRow = await db.prepare('SELECT * FROM users WHERE email = ?').get(email);
     if (!userRow || !verifyPassword(password, userRow.password_hash)) {
       return sendJson(res, 401, { error: 'Invalid administrator email or password.' });
     }
@@ -59,9 +59,9 @@ async function handleAdminAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 403, { error: 'This administrator account has been deactivated.' });
     }
 
-    const rawToken = createAdminSession(db, userRow.id);
-    const profileRow = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userRow.id);
-    const skinRow = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userRow.id);
+    const rawToken = await createAdminSession(db, userRow.id);
+    const profileRow = await db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userRow.id);
+    const skinRow = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userRow.id);
     const cookie = buildSessionCookie(rawToken, config.SESSION_TTL_MS / 1000, config.ADMIN_SESSION_COOKIE_NAME);
 
     return sendJson(res, 200, {
@@ -73,7 +73,7 @@ async function handleAdminAuthRoutes(req, res, pathname, db) {
   // POST /api/admin/auth/logout
   if (req.method === 'POST' && pathname === '/api/admin/auth/logout') {
     if (req.adminSessionId) {
-      db.prepare('DELETE FROM sessions WHERE id = ?').run(req.adminSessionId);
+      await db.prepare('DELETE FROM sessions WHERE id = ?').run(req.adminSessionId);
     }
     return sendJson(res, 200, { message: 'Admin signed out.' }, {
       'Set-Cookie': buildClearSessionCookie(config.ADMIN_SESSION_COOKIE_NAME)
@@ -101,7 +101,7 @@ async function handleAdminAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 400, { error: 'Please provide a valid administrator email address.' });
     }
 
-    const userRow = db.prepare("SELECT id, email FROM users WHERE email = ? AND role = 'admin' AND is_active = 1").get(email);
+    const userRow = await db.prepare("SELECT id, email FROM users WHERE email = ? AND role = 'admin' AND is_active = 1").get(email);
     let resetTokenPreview = null;
 
     if (userRow) {
@@ -111,7 +111,7 @@ async function handleAdminAuthRoutes(req, res, pathname, db) {
       const now = new Date();
       const expiresAt = new Date(now.getTime() + config.RESET_TTL_MS).toISOString();
 
-      db.prepare(`
+      await db.prepare(`
         INSERT INTO password_resets (id, user_id, token_hash, expires_at, created_at)
         VALUES (?, ?, ?, ?, ?)
       `).run(resetId, userRow.id, tokenHash, expiresAt, now.toISOString());
@@ -146,7 +146,7 @@ async function handleAdminAuthRoutes(req, res, pathname, db) {
 
     const tokenHash = hashToken(token);
     const nowIso = new Date().toISOString();
-    const resetRow = db.prepare(`
+    const resetRow = await db.prepare(`
       SELECT pr.*
       FROM password_resets pr
       JOIN users u ON u.id = pr.user_id
@@ -158,12 +158,12 @@ async function handleAdminAuthRoutes(req, res, pathname, db) {
     }
 
     const passwordHash = hashPassword(newPassword);
-    withTransaction(db, () => {
-      db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+    await withTransaction(db, async (tx) => {
+      await tx.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
         .run(passwordHash, nowIso, resetRow.user_id);
-      db.prepare('UPDATE password_resets SET used_at = ? WHERE id = ?')
+      await tx.prepare('UPDATE password_resets SET used_at = ? WHERE id = ?')
         .run(nowIso, resetRow.id);
-      db.prepare('DELETE FROM sessions WHERE user_id = ?')
+      await tx.prepare('DELETE FROM sessions WHERE user_id = ?')
         .run(resetRow.user_id);
     });
 

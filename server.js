@@ -39,13 +39,25 @@ const MIME_TYPES = {
 
 const BLOCKED_PREFIXES = ['/backend/', '/data/', '/.env', '/node_modules/', '/scratch/', '/package'];
 
-function initializeDatabase() {
+let initPromise = null;
+
+async function initializeDatabase() {
   const db = getDb();
-  runMigrations(db);
+  await runMigrations(db);
   if (config.SEED_ON_BOOT) {
-    seedDatabase(db);
+    await seedDatabase(db);
   }
   return db;
+}
+
+async function getReadyDb() {
+  if (!initPromise) {
+    initPromise = initializeDatabase().catch(err => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
 }
 
 function applyCorsHeaders(req, res) {
@@ -66,9 +78,6 @@ function createGloworaRequestHandler(dbInstance = null) {
 
   return async (req, res) => {
     try {
-      if (!db) {
-        db = initializeDatabase();
-      }
       applyCorsHeaders(req, res);
 
       if (req.method === 'OPTIONS') {
@@ -80,27 +89,56 @@ function createGloworaRequestHandler(dbInstance = null) {
       const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(urlObj.pathname);
 
+      if (config.IS_VERCEL && !config.USE_POSTGRES && (pathname.startsWith('/api/') || pathname.startsWith('/admin'))) {
+        return sendJson(res, 503, {
+          error: 'Cloud PostgreSQL database is not configured. Set DATABASE_URL (Neon or Supabase PostgreSQL) in Vercel Environment Variables.'
+        });
+      }
+
+      if (!db) {
+        db = await getReadyDb();
+      }
+
       // Health endpoint for deployment monitoring
       if (req.method === 'GET' && pathname === '/api/health') {
-        const dbCheck = db.prepare('SELECT 1 AS ok').get();
+        const dbCheck = await db.prepare('SELECT 1 AS ok').get();
         return sendJson(res, 200, {
           status: 'healthy',
           environment: config.NODE_ENV,
-          database: dbCheck && dbCheck.ok === 1 ? 'connected' : 'error',
+          database: dbCheck && Number(dbCheck.ok) === 1 ? 'connected' : 'error',
+          dialect: db.isPostgres ? 'postgresql' : 'sqlite',
           timestamp: new Date().toISOString()
         });
+      }
+
+      // Serve DB-stored uploaded assets (cloud-safe, zero local filesystem dependency)
+      if (req.method === 'GET' && /^\/api\/assets\/[a-zA-Z0-9_-]+$/.test(pathname)) {
+        const assetId = pathname.slice('/api/assets/'.length);
+        const asset = await db.prepare('SELECT mime_type, data_base64 FROM uploaded_assets WHERE id = ?').get(assetId);
+        if (!asset) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=UTF-8' });
+          res.end('404 Not Found');
+          return;
+        }
+        const buf = Buffer.from(asset.data_base64, 'base64');
+        res.writeHead(200, {
+          'Content-Type': asset.mime_type || 'image/png',
+          'Cache-Control': 'public, max-age=31536000, immutable'
+        });
+        res.end(buf);
+        return;
       }
 
       // Route /api/* endpoints
       if (pathname.startsWith('/api/')) {
         if (pathname.startsWith('/api/admin')) {
-          resolveAdminAuth(req, db);
+          await resolveAdminAuth(req, db);
           if (await handleAdminAuthRoutes(req, res, pathname, db)) return;
           if (await handleAdminRoutes(req, res, pathname, urlObj, db)) return;
           return sendJson(res, 404, { error: `API endpoint not found: ${req.method} ${pathname}` });
         }
 
-        resolveAuth(req, db);
+        await resolveAuth(req, db);
 
         if (await handleAuthRoutes(req, res, pathname, db)) return;
         if (await handleProfileRoutes(req, res, pathname, db)) return;
@@ -115,7 +153,7 @@ function createGloworaRequestHandler(dbInstance = null) {
       // Dedicated Admin Portal Routes (/admin, /admin/login, /admin/dashboard)
       const cleanAdminPath = pathname.replace(/\/+$/, '').toLowerCase() || '/';
       if (cleanAdminPath === '/admin') {
-        const admin = resolveAdminAuth(req, db);
+        const admin = await resolveAdminAuth(req, db);
         res.writeHead(302, {
           Location: admin ? '/admin/dashboard' : '/admin/login',
           'Cache-Control': 'no-store, no-cache, must-revalidate, private'
@@ -124,7 +162,7 @@ function createGloworaRequestHandler(dbInstance = null) {
         return;
       }
       if (cleanAdminPath === '/admin/login') {
-        const admin = resolveAdminAuth(req, db);
+        const admin = await resolveAdminAuth(req, db);
         if (admin) {
           res.writeHead(302, {
             Location: '/admin/dashboard',
@@ -142,7 +180,7 @@ function createGloworaRequestHandler(dbInstance = null) {
         return;
       }
       if (cleanAdminPath === '/admin/dashboard' || cleanAdminPath.startsWith('/admin/dashboard/')) {
-        const admin = resolveAdminAuth(req, db);
+        const admin = await resolveAdminAuth(req, db);
         if (!admin) {
           res.writeHead(302, {
             Location: '/admin/login',

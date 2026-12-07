@@ -1,4 +1,4 @@
-function parseJsonSafe(str, fallback = []) {
+﻿function parseJsonSafe(str, fallback = []) {
   try {
     return str ? JSON.parse(str) : fallback;
   } catch (_) {
@@ -182,14 +182,14 @@ function productMatchesSkincareCategory(prod, normTarget) {
   return cat === normTarget.toLowerCase();
 }
 
-function queryProducts(db, filters = {}, includeInactive = false) {
-  const rows = db.prepare(`
+async function queryProducts(db, filters = {}, includeInactive = false) {
+  const rows = ((await db.prepare(`
     SELECT p.*, b.name AS brand_name, c.name AS category_name
     FROM products p
     JOIN brands b ON b.id = p.brand_id
     JOIN categories c ON c.id = p.category_id
     ${includeInactive ? '' : "WHERE p.status IN ('active', 'out_of_stock')"}
-  `).all().map(mapProductRow);
+  `).all())).map(mapProductRow);
 
   const q = String(filters.q || filters.search || '').trim().toLowerCase();
   const category = normalizeCategoryFilter(filters.category);
@@ -310,8 +310,8 @@ function queryProducts(db, filters = {}, includeInactive = false) {
   };
 }
 
-function getProductById(db, id, includeInactive = false) {
-  const row = db.prepare(`
+async function getProductById(db, id, includeInactive = false) {
+  const row = await db.prepare(`
     SELECT p.*, b.name AS brand_name, c.name AS category_name
     FROM products p
     JOIN brands b ON b.id = p.brand_id
@@ -321,7 +321,7 @@ function getProductById(db, id, includeInactive = false) {
   return mapProductRow(row);
 }
 
-function recommendProducts(db, { skinType, concerns = [], ingredientPreferences = [], avoidIngredients = [] } = {}) {
+async function recommendProducts(db, { skinType, concerns = [], ingredientPreferences = [], avoidIngredients = [] } = {}) {
   const rawType = String(skinType || 'Combination').toLowerCase();
   const skinKey = rawType.includes('dry') ? 'Dry'
     : rawType.includes('oily') ? 'Oily'
@@ -333,7 +333,7 @@ function recommendProducts(db, { skinType, concerns = [], ingredientPreferences 
   const prefIngs = Array.isArray(ingredientPreferences) ? ingredientPreferences.map(s => String(s).toLowerCase()) : [];
   const avoidList = Array.isArray(avoidIngredients) ? avoidIngredients.map(s => String(s).toLowerCase()).filter(Boolean) : [];
 
-  const allSkincare = queryProducts(db, { skincareOnly: 'true' }, false).items.filter(p => p.stock > 0);
+  const allSkincare = (await queryProducts(db, { skincareOnly: 'true' }, false)).items.filter(p => p.stock > 0);
 
   const scored = [];
   for (const prod of allSkincare) {
@@ -416,9 +416,9 @@ function recommendProducts(db, { skinType, concerns = [], ingredientPreferences 
   };
 }
 
-function compareIngredients(db, activeIds = []) {
+async function compareIngredients(db, activeIds = []) {
   const uniqueIds = Array.from(new Set((Array.isArray(activeIds) ? activeIds : []).map(String).filter(Boolean)));
-  const ingredients = db.prepare('SELECT * FROM ingredients ORDER BY name ASC').all().map(r => ({
+  const ingredients = ((await db.prepare('SELECT * FROM ingredients ORDER BY name ASC').all())).map(r => ({
     id: r.id,
     name: r.name,
     shortName: r.short_name,
@@ -441,7 +441,7 @@ function compareIngredients(db, activeIds = []) {
       const itemA = selectedItems[i];
       const itemB = selectedItems[j];
       const [minId, maxId] = [itemA.id, itemB.id].sort();
-      const rule = selectRule.get(minId, maxId);
+      const rule = await selectRule.get(minId, maxId);
 
       if (rule) {
         pairResults.push({
@@ -462,7 +462,7 @@ function compareIngredients(db, activeIds = []) {
           nameB: itemB.shortName,
           level: 'synergy',
           badge: 'Supportive Pairing',
-          summary: `${itemA.shortName} and ${itemB.shortName} complement each other well—humectant and barrier-buffering ingredients support comfort alongside active steps.`,
+          summary: `${itemA.shortName} and ${itemB.shortName} complement each other wellâ€”humectant and barrier-buffering ingredients support comfort alongside active steps.`,
           guidance: 'Layer lighter water-based treatments first, followed by moisturizer or SPF.'
         });
       } else {
@@ -483,14 +483,13 @@ function compareIngredients(db, activeIds = []) {
   let matchingProducts = [];
   if (selectedItems.length > 0) {
     const placeholders = selectedItems.map(() => '?').join(',');
-    const prodIds = db.prepare(`
+    const prodIds = ((await db.prepare(`
       SELECT DISTINCT product_id FROM product_ingredients WHERE ingredient_id IN (${placeholders})
-    `).all(...selectedItems.map(i => i.id)).map(r => r.product_id);
+    `).all(...selectedItems.map(i => i.id)))).map(r => r.product_id);
     if (prodIds.length > 0) {
-      matchingProducts = prodIds
-        .map(pid => getProductById(db, pid, false))
-        .filter(Boolean)
-        .slice(0, 4);
+      matchingProducts = (await Promise.all(
+        prodIds.slice(0, 4).map(pid => getProductById(db, pid, false))
+      )).filter(Boolean);
     }
   }
 

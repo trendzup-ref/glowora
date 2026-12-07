@@ -50,10 +50,10 @@ function computeSkinDiagnosis(answers = {}) {
   };
 }
 
-function loadFullUser(db, userId) {
-  const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-  const profileRow = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userId);
-  const skinRow = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userId);
+async function loadFullUser(db, userId) {
+  const userRow = await db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  const profileRow = await db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userId);
+  const skinRow = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userId);
   return sanitizeUserRow(userRow, profileRow, skinRow);
 }
 
@@ -61,7 +61,7 @@ async function handleProfileRoutes(req, res, pathname, db) {
   // GET /api/profile
   if (req.method === 'GET' && pathname === '/api/profile') {
     if (!requireAuth(req, res)) return true;
-    return sendJson(res, 200, { profile: loadFullUser(db, req.user.id) });
+    return sendJson(res, 200, { profile: await loadFullUser(db, req.user.id) });
   }
 
   // PUT /api/profile
@@ -78,9 +78,9 @@ async function handleProfileRoutes(req, res, pathname, db) {
     }
 
     const now = new Date().toISOString();
-    withTransaction(db, () => {
-      db.prepare('UPDATE users SET name = ?, updated_at = ? WHERE id = ?').run(name, now, req.user.id);
-      db.prepare(`
+    await withTransaction(db, async (tx) => {
+      await tx.prepare('UPDATE users SET name = ?, updated_at = ? WHERE id = ?').run(name, now, req.user.id);
+      await tx.prepare(`
         INSERT INTO user_profiles (user_id, shipping_address, phone, newsletter_opt_in, updated_at)
         VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
@@ -93,14 +93,14 @@ async function handleProfileRoutes(req, res, pathname, db) {
 
     return sendJson(res, 200, {
       message: 'Profile updated successfully.',
-      profile: loadFullUser(db, req.user.id)
+      profile: await loadFullUser(db, req.user.id)
     });
   }
 
   // GET /api/skin-preferences
   if (req.method === 'GET' && pathname === '/api/skin-preferences') {
     if (!requireAuth(req, res)) return true;
-    const row = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(req.user.id);
+    const row = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(req.user.id);
     return sendJson(res, 200, {
       skinPreferences: row ? {
         skinType: row.skin_type,
@@ -118,7 +118,7 @@ async function handleProfileRoutes(req, res, pathname, db) {
   if (req.method === 'PUT' && pathname === '/api/skin-preferences') {
     if (!requireAuth(req, res)) return true;
     const body = await readJsonBody(req);
-    const existing = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(req.user.id);
+    const existing = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(req.user.id);
 
     const skinType = body.skinType ? String(body.skinType).trim() : (existing ? existing.skin_type : 'Combination');
     const barrierScore = body.barrierScore !== undefined ? Math.min(100, Math.max(0, parseInt(body.barrierScore, 10) || 80)) : (existing ? existing.barrier_score : 80);
@@ -127,7 +127,7 @@ async function handleProfileRoutes(req, res, pathname, db) {
     const avoidIngredients = Array.isArray(body.avoidIngredients) ? body.avoidIngredients : JSON.parse((existing && existing.avoid_ingredients_json) || '[]');
     const now = new Date().toISOString();
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO skin_preferences (user_id, skin_type, barrier_score, concerns_json, ingredient_prefs_json, avoid_ingredients_json, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
@@ -147,10 +147,10 @@ async function handleProfileRoutes(req, res, pathname, db) {
       now
     );
 
-    const recs = recommendProducts(db, { skinType, concerns, ingredientPreferences, avoidIngredients });
+    const recs = await recommendProducts(db, { skinType, concerns, ingredientPreferences, avoidIngredients });
     return sendJson(res, 200, {
       message: 'Skin preferences saved.',
-      profile: loadFullUser(db, req.user.id),
+      profile: await loadFullUser(db, req.user.id),
       recommendations: recs.recommendations
     });
   }
@@ -162,7 +162,7 @@ async function handleProfileRoutes(req, res, pathname, db) {
     const now = new Date().toISOString();
 
     if (req.user) {
-      db.prepare(`
+      await db.prepare(`
         INSERT INTO skin_preferences (user_id, skin_type, barrier_score, concerns_json, quiz_answers_json, quiz_completed_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id) DO UPDATE SET
@@ -184,7 +184,7 @@ async function handleProfileRoutes(req, res, pathname, db) {
     }
 
     const userPrefs = req.user || {};
-    const recs = recommendProducts(db, {
+    const recs = await recommendProducts(db, {
       skinType: diagnosis.skinType,
       concerns: diagnosis.concerns,
       ingredientPreferences: userPrefs.ingredientPreferences || [],

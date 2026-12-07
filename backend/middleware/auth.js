@@ -18,7 +18,7 @@ function extractRawToken(req, cookieName = config.SESSION_COOKIE_NAME, allowBear
   return null;
 }
 
-function resolveAuth(req, db) {
+async function resolveAuth(req, db) {
   req.user = null;
   req.sessionId = null;
   const rawToken = extractRawToken(req, config.SESSION_COOKIE_NAME, true);
@@ -26,7 +26,7 @@ function resolveAuth(req, db) {
 
   const tokenHash = hashToken(rawToken);
   const nowIso = new Date().toISOString();
-  const sess = db.prepare(`
+  const sess = await db.prepare(`
     SELECT s.id AS session_id, s.expires_at, u.*
     FROM sessions s
     JOIN users u ON u.id = s.user_id
@@ -35,14 +35,14 @@ function resolveAuth(req, db) {
 
   if (!sess) return null;
 
-  const profile = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(sess.id);
-  const skinPrefs = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(sess.id);
+  const profile = await db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(sess.id);
+  const skinPrefs = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(sess.id);
   req.sessionId = sess.session_id;
   req.user = sanitizeUserRow(sess, profile, skinPrefs);
   return req.user;
 }
 
-function resolveAdminAuth(req, db) {
+async function resolveAdminAuth(req, db) {
   req.adminUser = null;
   req.adminSessionId = null;
   const rawToken = extractRawToken(req, config.ADMIN_SESSION_COOKIE_NAME, false);
@@ -50,7 +50,7 @@ function resolveAdminAuth(req, db) {
 
   const tokenHash = hashToken(rawToken);
   const nowIso = new Date().toISOString();
-  const sess = db.prepare(`
+  const sess = await db.prepare(`
     SELECT s.id AS session_id, s.expires_at, u.*
     FROM sessions s
     JOIN users u ON u.id = s.user_id
@@ -59,8 +59,8 @@ function resolveAdminAuth(req, db) {
 
   if (!sess) return null;
 
-  const profile = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(sess.id);
-  const skinPrefs = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(sess.id);
+  const profile = await db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(sess.id);
+  const skinPrefs = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(sess.id);
   req.adminSessionId = sess.session_id;
   req.adminUser = sanitizeUserRow(sess, profile, skinPrefs);
   return req.adminUser;

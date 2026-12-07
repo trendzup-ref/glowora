@@ -48,14 +48,14 @@ function passwordPolicyError(password) {
   return null;
 }
 
-function createSessionForUser(db, userId) {
+async function createSessionForUser(db, userId) {
   const rawToken = generateOpaqueToken(32);
   const tokenHash = hashToken(rawToken);
   const sessionId = 'sess-' + generateOpaqueToken(12);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + config.SESSION_TTL_MS).toISOString();
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at)
     VALUES (?, ?, ?, ?, ?)
   `).run(sessionId, userId, tokenHash, expiresAt, now.toISOString());
@@ -115,7 +115,7 @@ async function handleAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 400, { error: 'Both security answers are required (at least 2 characters).' });
     }
 
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+    const existing = await db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (existing) {
       return sendJson(res, 409, { error: 'An account with this email address already exists.' });
     }
@@ -126,34 +126,34 @@ async function handleAuthRoutes(req, res, pathname, db) {
     const ans1Hash = hashPassword(a1Norm);
     const ans2Hash = hashPassword(a2Norm);
 
-    withTransaction(db, () => {
-      db.prepare(`
+    await withTransaction(db, async (tx) => {
+      await tx.prepare(`
         INSERT INTO users (id, name, email, password_hash, role, is_active, created_at, updated_at)
         VALUES (?, ?, ?, ?, 'customer', 1, ?, ?)
       `).run(userId, name, email, passwordHash, now, now);
 
-      db.prepare(`
+      await tx.prepare(`
         INSERT INTO user_profiles (user_id, shipping_address, phone, loyalty_points, streak, newsletter_opt_in, updated_at)
         VALUES (?, '', '', 100, 1, 1, ?)
       `).run(userId, now);
 
-      db.prepare(`
+      await tx.prepare(`
         INSERT INTO skin_preferences (user_id, skin_type, barrier_score, concerns_json, ingredient_prefs_json, avoid_ingredients_json, updated_at)
         VALUES (?, 'Combination', 80, '[]', '[]', '[]', ?)
       `).run(userId, now);
 
-      const insSecQ = db.prepare(`
+      const insSecQ = tx.prepare(`
         INSERT INTO user_security_questions (id, user_id, question_order, question_text, answer_hash, created_at)
         VALUES (?, ?, ?, ?, ?, ?)
       `);
-      insSecQ.run('secq-' + generateOpaqueToken(10), userId, 1, q1Text, ans1Hash, now);
-      insSecQ.run('secq-' + generateOpaqueToken(10), userId, 2, q2Text, ans2Hash, now);
+      await insSecQ.run('secq-' + generateOpaqueToken(10), userId, 1, q1Text, ans1Hash, now);
+      await insSecQ.run('secq-' + generateOpaqueToken(10), userId, 2, q2Text, ans2Hash, now);
     });
 
-    const rawToken = createSessionForUser(db, userId);
-    const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-    const profileRow = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userId);
-    const skinRow = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userId);
+    const rawToken = await createSessionForUser(db, userId);
+    const userRow = await db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    const profileRow = await db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userId);
+    const skinRow = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userId);
 
     const cookie = buildSessionCookie(rawToken, config.SESSION_TTL_MS / 1000);
     return sendJson(res, 201, {
@@ -177,7 +177,7 @@ async function handleAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 400, { error: 'Valid email and password are required.' });
     }
 
-    const userRow = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const userRow = await db.prepare('SELECT * FROM users WHERE email = ?').get(email);
     if (!userRow || !verifyPassword(password, userRow.password_hash)) {
       return sendJson(res, 401, { error: 'Invalid email or password.' });
     }
@@ -185,9 +185,9 @@ async function handleAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 403, { error: 'This account has been deactivated. Contact support.' });
     }
 
-    const rawToken = createSessionForUser(db, userRow.id);
-    const profileRow = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userRow.id);
-    const skinRow = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userRow.id);
+    const rawToken = await createSessionForUser(db, userRow.id);
+    const profileRow = await db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userRow.id);
+    const skinRow = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userRow.id);
     const cookie = buildSessionCookie(rawToken, config.SESSION_TTL_MS / 1000);
 
     return sendJson(res, 200, {
@@ -199,7 +199,7 @@ async function handleAuthRoutes(req, res, pathname, db) {
   // POST /api/auth/logout
   if (req.method === 'POST' && pathname === '/api/auth/logout') {
     if (req.sessionId) {
-      db.prepare('DELETE FROM sessions WHERE id = ?').run(req.sessionId);
+      await db.prepare('DELETE FROM sessions WHERE id = ?').run(req.sessionId);
     }
     return sendJson(res, 200, { message: 'Signed out.' }, { 'Set-Cookie': buildClearSessionCookie() });
   }
@@ -225,7 +225,7 @@ async function handleAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 400, { error: 'Please enter a valid email address.' });
     }
 
-    const userRow = db.prepare(`
+    const userRow = await db.prepare(`
       SELECT id FROM users WHERE email = ? AND role = 'customer' AND is_active = 1
     `).get(email);
 
@@ -233,7 +233,7 @@ async function handleAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 404, { error: 'Unable to initiate recovery for this account. Please verify your email or contact support.' });
     }
 
-    const secRows = db.prepare(`
+    const secRows = await db.prepare(`
       SELECT question_order, question_text
       FROM user_security_questions
       WHERE user_id = ?
@@ -269,14 +269,14 @@ async function handleAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 400, { error: 'Please answer both security questions.' });
     }
 
-    const userRow = db.prepare(`
+    const userRow = await db.prepare(`
       SELECT id FROM users WHERE email = ? AND role = 'customer' AND is_active = 1
     `).get(email);
     if (!userRow) {
       return sendJson(res, 401, { error: 'Security verification failed. Please check your answers.' });
     }
 
-    const secRows = db.prepare(`
+    const secRows = await db.prepare(`
       SELECT question_order, answer_hash
       FROM user_security_questions
       WHERE user_id = ?
@@ -298,7 +298,7 @@ async function handleAuthRoutes(req, res, pathname, db) {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO password_resets (id, user_id, token_hash, expires_at, created_at)
       VALUES (?, ?, ?, ?, ?)
     `).run('rst-' + generateOpaqueToken(10), userRow.id, resetHash, expiresAt, now.toISOString());
@@ -334,7 +334,7 @@ async function handleAuthRoutes(req, res, pathname, db) {
 
     const resetHash = hashToken(token);
     const nowIso = new Date().toISOString();
-    const row = db.prepare(`
+    const row = await db.prepare(`
       SELECT * FROM password_resets
       WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
     `).get(resetHash, nowIso);
@@ -343,11 +343,11 @@ async function handleAuthRoutes(req, res, pathname, db) {
       return sendJson(res, 400, { error: 'Invalid or expired recovery session. Please try again.' });
     }
 
-    withTransaction(db, () => {
-      db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+    await withTransaction(db, async (tx) => {
+      await tx.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
         .run(hashPassword(newPassword), nowIso, row.user_id);
-      db.prepare('UPDATE password_resets SET used_at = ? WHERE id = ?').run(nowIso, row.id);
-      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(row.user_id);
+      await tx.prepare('UPDATE password_resets SET used_at = ? WHERE id = ?').run(nowIso, row.id);
+      await tx.prepare('DELETE FROM sessions WHERE user_id = ?').run(row.user_id);
     });
 
     return sendJson(res, 200, { message: 'Password updated successfully. You may now sign in.' }, {

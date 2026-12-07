@@ -1,4 +1,4 @@
-const crypto = require('crypto');
+﻿const crypto = require('crypto');
 const Razorpay = require('razorpay');
 const config = require('../config');
 const { withTransaction } = require('../db/connection');
@@ -73,10 +73,10 @@ function usdCentsToInrPaise(usdCents) {
   return Math.max(100, Math.round(usd * config.RAZORPAY_USD_TO_INR_RATE * 100));
 }
 
-function formatCustomerOrder(db, orderId) {
-  const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+async function formatCustomerOrder(db, orderId) {
+  const o = await db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
   if (!o) return null;
-  const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(o.id).map(i => ({
+  const items = ((await db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(o.id))).map(i => ({
     productId: i.product_id,
     name: i.product_name,
     brand: i.brand_name,
@@ -86,7 +86,7 @@ function formatCustomerOrder(db, orderId) {
     lineTotal: Number((i.line_total_cents / 100).toFixed(2)),
     img: i.image_url
   }));
-  const latestPayment = db.prepare(`
+  const latestPayment = await db.prepare(`
     SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC LIMIT 1
   `).get(o.id);
 
@@ -118,22 +118,22 @@ function formatCustomerOrder(db, orderId) {
   };
 }
 
-function finalizePaidOrder(db, {
+async function finalizePaidOrder(db, {
   orderId,
   razorpayOrderId,
   razorpayPaymentId,
   razorpaySignature = '',
   paymentMethod = 'razorpay'
 }) {
-  return withTransaction(db, () => {
-    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+  return await withTransaction(db, async (tx) => {
+    const order = await tx.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
     if (!order) {
       const err = new Error('Order not found.');
       err.statusCode = 404;
       throw err;
     }
 
-    const payment = db.prepare('SELECT * FROM payments WHERE razorpay_order_id = ?').get(razorpayOrderId);
+    const payment = await tx.prepare('SELECT * FROM payments WHERE razorpay_order_id = ?').get(razorpayOrderId);
     if (!payment || payment.order_id !== order.id) {
       const err = new Error('Payment record does not match internal order.');
       err.statusCode = 400;
@@ -143,17 +143,17 @@ function finalizePaidOrder(db, {
     // Idempotent guard against duplicate verification / webhook races
     if (order.payment_status === 'Paid' || payment.status === 'Paid') {
       if (paymentMethod && !payment.payment_method) {
-        db.prepare('UPDATE payments SET payment_method = ?, updated_at = ? WHERE id = ?')
+        await tx.prepare('UPDATE payments SET payment_method = ?, updated_at = ? WHERE id = ?')
           .run(paymentMethod, new Date().toISOString(), payment.id);
       }
-      return { alreadyPaid: true, order: formatCustomerOrder(db, order.id) };
+      return { alreadyPaid: true, order: await formatCustomerOrder(db, order.id) };
     }
 
     const now = new Date().toISOString();
-    const orderItems = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(order.id);
+    const orderItems = await tx.prepare('SELECT * FROM order_items WHERE order_id = ?').all(order.id);
     for (const item of orderItems) {
       if (!item.product_id) continue;
-      const prod = db.prepare('SELECT * FROM products WHERE id = ?').get(item.product_id);
+      const prod = await tx.prepare('SELECT * FROM products WHERE id = ?').get(item.product_id);
       if (!prod || prod.status !== 'active') {
         const err = new Error(`Product "${item.product_name}" is no longer available.`);
         err.statusCode = 409;
@@ -166,9 +166,9 @@ function finalizePaidOrder(db, {
       }
       const newStock = prod.stock_qty - item.quantity;
       const nextStatus = newStock === 0 ? 'out_of_stock' : prod.status;
-      db.prepare('UPDATE products SET stock_qty = ?, status = ?, updated_at = ? WHERE id = ?')
+      await tx.prepare('UPDATE products SET stock_qty = ?, status = ?, updated_at = ? WHERE id = ?')
         .run(newStock, nextStatus, now, prod.id);
-      db.prepare(`
+      await tx.prepare(`
         INSERT INTO inventory_logs (id, product_id, delta, new_stock, reason, changed_by, created_at)
         VALUES (?, ?, ?, ?, 'customer_order_razorpay', ?, ?)
       `).run('inv-' + generateOpaqueToken(8), prod.id, -item.quantity, newStock, order.user_id || 'razorpay', now);
@@ -176,7 +176,7 @@ function finalizePaidOrder(db, {
 
     const methodLabel = paymentMethod ? `Razorpay (${String(paymentMethod).toUpperCase()})` : 'Razorpay Online Payment';
 
-    db.prepare(`
+    await tx.prepare(`
       UPDATE orders
       SET status = 'Confirmed',
           payment_status = 'Paid',
@@ -186,7 +186,7 @@ function finalizePaidOrder(db, {
       WHERE id = ?
     `).run(paymentMethod || 'razorpay', methodLabel, now, order.id);
 
-    db.prepare(`
+    await tx.prepare(`
       UPDATE payments
       SET razorpay_payment_id = ?,
           razorpay_signature = CASE WHEN ? != '' THEN ? ELSE razorpay_signature END,
@@ -207,18 +207,18 @@ function finalizePaidOrder(db, {
     );
 
     if (order.user_id) {
-      const cart = db.prepare('SELECT id FROM carts WHERE user_id = ?').get(order.user_id);
+      const cart = await tx.prepare('SELECT id FROM carts WHERE user_id = ?').get(order.user_id);
       if (cart) {
-        db.prepare('DELETE FROM cart_items WHERE cart_id = ?').run(cart.id);
-        db.prepare('UPDATE carts SET promo_code = NULL, discount_percent = 0, updated_at = ? WHERE id = ?')
+        await tx.prepare('DELETE FROM cart_items WHERE cart_id = ?').run(cart.id);
+        await tx.prepare('UPDATE carts SET promo_code = NULL, discount_percent = 0, updated_at = ? WHERE id = ?')
           .run(now, cart.id);
       }
       const earnedPoints = Math.max(5, Math.round(order.total_cents / 100));
-      db.prepare('UPDATE user_profiles SET loyalty_points = loyalty_points + ?, updated_at = ? WHERE user_id = ?')
+      await tx.prepare('UPDATE user_profiles SET loyalty_points = loyalty_points + ?, updated_at = ? WHERE user_id = ?')
         .run(earnedPoints, now, order.user_id);
     }
 
-    return { alreadyPaid: false, order: formatCustomerOrder(db, order.id) };
+    return { alreadyPaid: false, order: await formatCustomerOrder(db, order.id) };
   });
 }
 
@@ -270,7 +270,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
     const eventIdHeader = req.headers['x-razorpay-event-id'] ? String(req.headers['x-razorpay-event-id']).trim() : '';
     const dedupKey = eventIdHeader || `${eventType}:${rzpOrderId}:${rzpPaymentId}:${payloadHash.slice(0, 16)}`;
 
-    const existingEvent = db.prepare('SELECT id FROM webhook_events WHERE event_id = ?').get(dedupKey);
+    const existingEvent = await db.prepare('SELECT id FROM webhook_events WHERE event_id = ?').get(dedupKey);
     if (existingEvent) {
       return sendJson(res, 200, { received: true, duplicate: true });
     }
@@ -279,9 +279,9 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
     try {
       if (eventType === 'payment.captured' || eventType === 'order.paid') {
         if (rzpOrderId) {
-          const payRow = db.prepare('SELECT * FROM payments WHERE razorpay_order_id = ?').get(rzpOrderId);
+          const payRow = await db.prepare('SELECT * FROM payments WHERE razorpay_order_id = ?').get(rzpOrderId);
           if (payRow) {
-            finalizePaidOrder(db, {
+            await finalizePaidOrder(db, {
               orderId: payRow.order_id,
               razorpayOrderId: rzpOrderId,
               razorpayPaymentId: rzpPaymentId || payRow.razorpay_payment_id || `wh_${generateOpaqueToken(6)}`,
@@ -292,10 +292,10 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
       } else if (eventType === 'payment.failed') {
         if (rzpOrderId) {
           const reason = (paymentEntity && (paymentEntity.error_description || paymentEntity.error_reason)) || 'Payment failed at gateway';
-          withTransaction(db, () => {
-            const payRow = db.prepare('SELECT * FROM payments WHERE razorpay_order_id = ?').get(rzpOrderId);
+          await withTransaction(db, async (tx) => {
+            const payRow = await tx.prepare('SELECT * FROM payments WHERE razorpay_order_id = ?').get(rzpOrderId);
             if (payRow && payRow.status !== 'Paid') {
-              db.prepare(`
+              await tx.prepare(`
                 UPDATE payments
                 SET status = 'Failed',
                     razorpay_payment_id = COALESCE(NULLIF(?, ''), razorpay_payment_id),
@@ -304,7 +304,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
                     updated_at = ?
                 WHERE id = ?
               `).run(rzpPaymentId, paymentMethod, reason, now, payRow.id);
-              db.prepare(`
+              await tx.prepare(`
                 UPDATE orders
                 SET payment_status = 'Failed', updated_at = ?
                 WHERE id = ? AND payment_status != 'Paid'
@@ -314,7 +314,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
         }
       }
 
-      db.prepare(`
+      await db.prepare(`
         INSERT OR IGNORE INTO webhook_events (id, event_id, event_type, razorpay_order_id, razorpay_payment_id, payload_hash, processed_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
       `).run('whe-' + generateOpaqueToken(8), dedupKey, eventType, rzpOrderId, rzpPaymentId, payloadHash, now);
@@ -349,7 +349,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
     let orderRecord = null;
     try {
       if (retryOrderId) {
-        const existingOrder = db.prepare('SELECT * FROM orders WHERE (id = ? OR order_number = ?) AND user_id = ?')
+        const existingOrder = await db.prepare('SELECT * FROM orders WHERE (id = ? OR order_number = ?) AND user_id = ?')
           .get(retryOrderId, retryOrderId, req.user.id);
         if (!existingOrder) {
           return sendJson(res, 404, { error: 'Order not found for retry.' });
@@ -358,10 +358,10 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
           return sendJson(res, 409, { error: 'This order has already been paid.' });
         }
 
-        const existingItems = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(existingOrder.id);
+        const existingItems = await db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(existingOrder.id);
         for (const item of existingItems) {
           if (!item.product_id) continue;
-          const prod = db.prepare("SELECT id, name, stock_qty FROM products WHERE id = ? AND status = 'active'").get(item.product_id);
+          const prod = await db.prepare("SELECT id, name, stock_qty FROM products WHERE id = ? AND status = 'active'").get(item.product_id);
           if (!prod) {
             return sendJson(res, 400, { error: `Product "${item.product_name}" is no longer available.` });
           }
@@ -383,8 +383,8 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
         if (shippingAddress.length < 5) return sendJson(res, 400, { error: 'Complete street address is required.' });
         if (cityZip.length < 3) return sendJson(res, 400, { error: 'City and postal code are required.' });
 
-        orderRecord = withTransaction(db, () => {
-          const cart = getOrCreateUserCart(db, req.user.id);
+        orderRecord = await withTransaction(db, async (tx) => {
+          const cart = await getOrCreateUserCart(db, req.user.id);
           let rawLines = [];
           if (Array.isArray(body.items) && body.items.length > 0) {
             rawLines = body.items.map(i => ({
@@ -393,7 +393,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
               quantity: Math.max(1, parseInt(i.quantity, 10) || 1)
             }));
           } else {
-            rawLines = db.prepare('SELECT product_id AS productId, size, quantity FROM cart_items WHERE cart_id = ?')
+            rawLines = await tx.prepare('SELECT product_id AS productId, size, quantity FROM cart_items WHERE cart_id = ?')
               .all(cart.id);
           }
 
@@ -406,7 +406,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
           let subtotalCents = 0;
           const validatedItems = [];
           for (const line of rawLines) {
-            const prod = db.prepare(`
+            const prod = await tx.prepare(`
               SELECT p.*, b.name AS brand_name
               FROM products p JOIN brands b ON b.id = p.brand_id
               WHERE p.id = ? AND p.status = 'active'
@@ -447,7 +447,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
           const orderNum = 'GW-' + Math.floor(10000 + Math.random() * 89999);
           const trackingNum = `GLW-${Math.floor(1000 + Math.random() * 8999)}-EXP`;
 
-          db.prepare(`
+          await tx.prepare(`
             INSERT INTO orders (
               id, order_number, user_id, customer_name, customer_email, phone, shipping_address, city_zip,
               payment_method, payment_mode, payment_status, promo_code, discount_percent,
@@ -475,12 +475,12 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
             now
           );
 
-          const insertItem = db.prepare(`
+          const insertItem = tx.prepare(`
             INSERT INTO order_items (id, order_id, product_id, product_name, brand_name, size, quantity, unit_price_cents, line_total_cents, image_url)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `);
           for (const vi of validatedItems) {
-            insertItem.run(
+            await insertItem.run(
               'oi-' + generateOpaqueToken(8),
               orderId,
               vi.productId,
@@ -494,7 +494,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
             );
           }
 
-          return db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+          return await tx.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
         });
       }
 
@@ -511,13 +511,13 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
       });
 
       const now = new Date().toISOString();
-      db.prepare(`
+      await db.prepare(`
         INSERT INTO payments (
           id, order_id, user_id, gateway, razorpay_order_id, amount_cents, currency, status, created_at, updated_at
         ) VALUES (?, ?, ?, 'razorpay', ?, ?, 'INR', 'Pending', ?, ?)
       `).run('pay-' + generateOpaqueToken(10), orderRecord.id, req.user.id, rzpOrder.id, amountPaise, now, now);
 
-      db.prepare("UPDATE orders SET payment_status = 'Processing', updated_at = ? WHERE id = ? AND payment_status != 'Paid'")
+      await db.prepare("UPDATE orders SET payment_status = 'Processing', updated_at = ? WHERE id = ? AND payment_status != 'Paid'")
         .run(now, orderRecord.id);
 
       return sendJson(res, retryOrderId ? 200 : 201, {
@@ -554,7 +554,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
       return sendJson(res, 400, { error: 'Incomplete Razorpay payment verification payload.' });
     }
 
-    const paymentRow = db.prepare(`
+    const paymentRow = await db.prepare(`
       SELECT * FROM payments WHERE razorpay_order_id = ? AND user_id = ?
     `).get(razorpayOrderIdFromClient, req.user.id);
 
@@ -571,8 +571,8 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
 
     if (!isSignatureValid) {
       const now = new Date().toISOString();
-      withTransaction(db, () => {
-        db.prepare(`
+      await withTransaction(db, async (tx) => {
+        await tx.prepare(`
           UPDATE payments
           SET status = 'Failed',
               razorpay_payment_id = COALESCE(NULLIF(?, ''), razorpay_payment_id),
@@ -580,7 +580,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
               updated_at = ?
           WHERE id = ? AND status != 'Paid'
         `).run(razorpayPaymentId, now, paymentRow.id);
-        db.prepare("UPDATE orders SET payment_status = 'Failed', updated_at = ? WHERE id = ? AND payment_status != 'Paid'")
+        await tx.prepare("UPDATE orders SET payment_status = 'Failed', updated_at = ? WHERE id = ? AND payment_status != 'Paid'")
           .run(now, paymentRow.order_id);
       });
       return sendJson(res, 400, {
@@ -603,7 +603,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
     }
 
     try {
-      const result = finalizePaidOrder(db, {
+      const result = await finalizePaidOrder(db, {
         orderId: paymentRow.order_id,
         razorpayOrderId: serverRzpOrderId,
         razorpayPaymentId,
@@ -636,16 +636,16 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
     }
 
     const paymentRow = razorpayOrderId
-      ? db.prepare('SELECT * FROM payments WHERE razorpay_order_id = ? AND user_id = ?').get(razorpayOrderId, req.user.id)
-      : db.prepare('SELECT * FROM payments WHERE order_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1').get(orderId, req.user.id);
+      ? await db.prepare('SELECT * FROM payments WHERE razorpay_order_id = ? AND user_id = ?').get(razorpayOrderId, req.user.id)
+      : await db.prepare('SELECT * FROM payments WHERE order_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1').get(orderId, req.user.id);
 
     if (!paymentRow) {
       return sendJson(res, 404, { error: 'Payment record not found.' });
     }
 
     const now = new Date().toISOString();
-    withTransaction(db, () => {
-      db.prepare(`
+    await withTransaction(db, async (tx) => {
+      await tx.prepare(`
         UPDATE payments
         SET status = ?,
             razorpay_payment_id = COALESCE(NULLIF(?, ''), razorpay_payment_id),
@@ -653,7 +653,7 @@ async function handlePaymentRoutes(req, res, pathname, urlObj, db) {
             updated_at = ?
         WHERE id = ? AND status != 'Paid'
       `).run(requestedStatus, razorpayPaymentId, reason, now, paymentRow.id);
-      db.prepare(`
+      await tx.prepare(`
         UPDATE orders
         SET payment_status = ?, updated_at = ?
         WHERE id = ? AND payment_status != 'Paid'

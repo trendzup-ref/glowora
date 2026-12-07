@@ -1,4 +1,4 @@
-const fs = require('fs');
+﻿const fs = require('fs');
 const path = require('path');
 const config = require('../config');
 const { withTransaction } = require('../db/connection');
@@ -16,21 +16,21 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   // GET /api/admin/overview
   if (req.method === 'GET' && pathname === '/api/admin/overview') {
-    const totalProducts = db.prepare('SELECT COUNT(*) AS c FROM products').get().c;
-    const totalUsers = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'customer'").get().c;
-    const totalOrders = db.prepare('SELECT COUNT(*) AS c FROM orders').get().c;
-    const pendingOrders = db.prepare("SELECT COUNT(*) AS c FROM orders WHERE status IN ('Pending', 'Confirmed', 'Processing')").get().c;
-    const revenueCents = db.prepare("SELECT COALESCE(SUM(total_cents), 0) AS s FROM orders WHERE status != 'Cancelled'").get().s;
-    const pendingReviews = db.prepare("SELECT COUNT(*) AS c FROM reviews WHERE status = 'pending'").get().c;
+    const totalProducts = Number(((await db.prepare('SELECT COUNT(*) AS c FROM products').get())).c);
+    const totalUsers = Number(((await db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'customer'").get())).c);
+    const totalOrders = Number(((await db.prepare('SELECT COUNT(*) AS c FROM orders').get())).c);
+    const pendingOrders = Number(((await db.prepare("SELECT COUNT(*) AS c FROM orders WHERE status IN ('Pending', 'Confirmed', 'Processing')").get())).c);
+    const revenueCents = Number(((await db.prepare("SELECT COALESCE(SUM(total_cents), 0) AS s FROM orders WHERE status != 'Cancelled'").get())).s);
+    const pendingReviews = Number(((await db.prepare("SELECT COUNT(*) AS c FROM reviews WHERE status = 'pending'").get())).c);
 
-    const lowStockProducts = db.prepare(`
+    const lowStockProducts = ((await db.prepare(`
       SELECT p.id, p.name, p.stock_qty, p.low_stock_threshold, p.status, b.name AS brand_name
       FROM products p
       JOIN brands b ON b.id = p.brand_id
       WHERE p.stock_qty <= p.low_stock_threshold
       ORDER BY p.stock_qty ASC
       LIMIT 15
-    `).all().map(r => ({
+    `).all())).map(r => ({
       id: r.id,
       name: r.name,
       brandName: r.brand_name,
@@ -39,14 +39,14 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       status: r.status
     }));
 
-    const recentOrders = db.prepare(`
+    const recentOrders = ((await db.prepare(`
       SELECT o.*, COUNT(oi.id) AS items_count
       FROM orders o
       LEFT JOIN order_items oi ON oi.order_id = o.id
       GROUP BY o.id
       ORDER BY o.created_at DESC
       LIMIT 8
-    `).all().map(o => ({
+    `).all())).map(o => ({
       id: o.id,
       orderNumber: o.order_number,
       customerName: o.customer_name,
@@ -63,7 +63,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       const d = new Date();
       d.setUTCDate(d.getUTCDate() - i);
       const dayIso = d.toISOString().slice(0, 10);
-      const row = db.prepare(`
+      const row = await db.prepare(`
         SELECT COUNT(*) AS orders_count, COALESCE(SUM(total_cents), 0) AS rev_cents
         FROM orders
         WHERE substr(created_at, 1, 10) = ? AND status != 'Cancelled'
@@ -77,7 +77,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     }
 
     // Best-selling products from actual order_items (falls back to top catalog bestsellers if 0 orders)
-    let bestSellingProducts = db.prepare(`
+    let bestSellingProducts = ((await db.prepare(`
       SELECT oi.product_id AS id, oi.product_name AS name, oi.brand_name AS brand_name,
              SUM(oi.quantity) AS units_sold, SUM(oi.line_total_cents) AS revenue_cents
       FROM order_items oi
@@ -86,7 +86,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       GROUP BY oi.product_id, oi.product_name, oi.brand_name
       ORDER BY units_sold DESC, revenue_cents DESC
       LIMIT 6
-    `).all().map(r => ({
+    `).all())).map(r => ({
       id: r.id,
       name: r.name,
       brandName: r.brand_name,
@@ -95,14 +95,14 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     }));
 
     if (bestSellingProducts.length === 0) {
-      bestSellingProducts = db.prepare(`
+      bestSellingProducts = ((await db.prepare(`
         SELECT p.id, p.name, b.name AS brand_name, p.price_cents, p.rating_avg
         FROM products p
         JOIN brands b ON b.id = p.brand_id
         WHERE p.status = 'active'
         ORDER BY p.is_bestseller DESC, p.reviews_count DESC, p.rating_avg DESC
         LIMIT 6
-      `).all().map(r => ({
+      `).all())).map(r => ({
         id: r.id,
         name: r.name,
         brandName: r.brand_name,
@@ -113,13 +113,13 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       }));
     }
 
-    const recentCustomers = db.prepare(`
+    const recentCustomers = ((await db.prepare(`
       SELECT id, name, email, is_active, created_at
       FROM users
       WHERE role = 'customer'
       ORDER BY created_at DESC
       LIMIT 6
-    `).all().map(u => ({
+    `).all())).map(u => ({
       id: u.id,
       name: u.name,
       email: u.email,
@@ -158,22 +158,26 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     if (buf.length > 2 * 1024 * 1024) {
       return sendJson(res, 400, { error: 'Image size must be 2MB or less.' });
     }
-    if (!fs.existsSync(config.UPLOADS_DIR)) fs.mkdirSync(config.UPLOADS_DIR, { recursive: true });
-    const filename = `prod-${Date.now()}-${generateOpaqueToken(4)}.${ext}`;
-    fs.writeFileSync(path.join(config.UPLOADS_DIR, filename), buf);
-    return sendJson(res, 201, { url: `assets/uploads/${filename}` });
+    const assetId = 'ast-' + generateOpaqueToken(8);
+    const filename = `prod-${Date.now()}.${ext}`;
+    const mimeType = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+    await db.prepare(`
+      INSERT INTO uploaded_assets (id, filename, mime_type, data_base64, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(assetId, filename, mimeType, match[2], new Date().toISOString());
+    return sendJson(res, 201, { url: `/api/assets/${assetId}` });
   }
 
   // PRODUCTS ADMIN CRUD
   if (req.method === 'GET' && pathname === '/api/admin/products') {
     const q = (urlObj.searchParams.get('q') || '').trim().toLowerCase();
-    const rows = db.prepare(`
+    const rows = ((await db.prepare(`
       SELECT p.*, b.name AS brand_name, c.name AS category_name
       FROM products p
       JOIN brands b ON b.id = p.brand_id
       JOIN categories c ON c.id = p.category_id
       ORDER BY p.created_at DESC
-    `).all().map(mapProductRow);
+    `).all())).map(mapProductRow);
 
     const items = q
       ? rows.filter(r => r.name.toLowerCase().includes(q) || r.brandName.toLowerCase().includes(q) || r.category.toLowerCase().includes(q))
@@ -191,24 +195,24 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
     if (name.length < 2) return sendJson(res, 400, { error: 'Product name is required.' });
     if (!Number.isFinite(price) || price <= 0) return sendJson(res, 400, { error: 'Valid price greater than 0 is required.' });
-    const brand = db.prepare('SELECT id FROM brands WHERE id = ?').get(brandId);
-    const cat = db.prepare('SELECT id, name FROM categories WHERE id = ?').get(categoryId);
+    const brand = await db.prepare('SELECT id FROM brands WHERE id = ?').get(brandId);
+    const cat = await db.prepare('SELECT id, name FROM categories WHERE id = ?').get(categoryId);
     if (!brand) return sendJson(res, 400, { error: 'Valid brandId is required.' });
     if (!cat) return sendJson(res, 400, { error: 'Valid categoryId is required.' });
 
-    const syncProductRelations = (pid, stList, cList, actList, pName) => {
-      db.prepare('DELETE FROM product_suitability WHERE product_id = ?').run(pid);
+    const syncProductRelations = async (pid, stList, cList, actList, pName) => {
+      await db.prepare('DELETE FROM product_suitability WHERE product_id = ?').run(pid);
       const insSuit = db.prepare('INSERT OR IGNORE INTO product_suitability (product_id, suitability_type, value) VALUES (?, ?, ?)');
-      for (const st of stList) insSuit.run(pid, 'skin_type', st);
-      for (const c of cList) insSuit.run(pid, 'concern', c);
+      for (const st of stList) await insSuit.run(pid, 'skin_type', st);
+      for (const c of cList) await insSuit.run(pid, 'concern', c);
 
-      db.prepare('DELETE FROM product_ingredients WHERE product_id = ?').run(pid);
+      await db.prepare('DELETE FROM product_ingredients WHERE product_id = ?').run(pid);
       const insIng = db.prepare("INSERT OR IGNORE INTO product_ingredients (product_id, ingredient_id, role) VALUES (?, ?, 'active')");
-      const catalogIngs = db.prepare('SELECT id, aliases_json FROM ingredients').all();
+      const catalogIngs = await db.prepare('SELECT id, aliases_json FROM ingredients').all();
       const hay = [...actList, pName].join(' ').toLowerCase();
       for (const ing of catalogIngs) {
         const aliases = JSON.parse(ing.aliases_json || '[]');
-        if (aliases.some(a => hay.includes(String(a).toLowerCase()))) insIng.run(pid, ing.id);
+        if (aliases.some(a => hay.includes(String(a).toLowerCase()))) await insIng.run(pid, ing.id);
       }
     };
 
@@ -229,8 +233,8 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     const actives = Array.isArray(body.actives) ? body.actives : [];
     const benefits = Array.isArray(body.benefits) ? body.benefits : [];
 
-    withTransaction(db, () => {
-      db.prepare(`
+    await withTransaction(db, async (tx) => {
+      await tx.prepare(`
         INSERT INTO products (
           id, slug, name, subtitle, brand_id, category_id, collection_tags_json,
           description, benefits_json, how_to_use, routine_step, image_url, gallery_json,
@@ -273,7 +277,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       syncProductRelations(id, skinTypes, concerns, actives, name);
     });
 
-    const created = db.prepare(`
+    const created = await db.prepare(`
       SELECT p.*, b.name AS brand_name, c.name AS category_name
       FROM products p JOIN brands b ON b.id = p.brand_id JOIN categories c ON c.id = p.category_id
       WHERE p.id = ?
@@ -283,7 +287,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'PUT' && /^\/api\/admin\/products\/[^/]+$/.test(pathname)) {
     const id = decodeURIComponent(pathname.slice('/api/admin/products/'.length));
-    const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+    const existing = await db.prepare('SELECT * FROM products WHERE id = ?').get(id);
     if (!existing) return sendJson(res, 404, { error: 'Product not found.' });
 
     const body = await readJsonBody(req);
@@ -311,7 +315,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     const isBestseller = body.isBestseller !== undefined ? (body.isBestseller ? 1 : 0) : existing.is_bestseller;
     const isNewArrival = body.isNewArrival !== undefined ? (body.isNewArrival ? 1 : 0) : existing.is_new_arrival;
 
-    db.prepare(`
+    await db.prepare(`
       UPDATE products SET
         name = ?, subtitle = ?, brand_id = ?, category_id = ?, collection_tags_json = ?,
         description = ?, how_to_use = ?, image_url = ?, gallery_json = ?,
@@ -343,7 +347,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       id
     );
 
-    const updated = db.prepare(`
+    const updated = await db.prepare(`
       SELECT p.*, b.name AS brand_name, c.name AS category_name
       FROM products p JOIN brands b ON b.id = p.brand_id JOIN categories c ON c.id = p.category_id
       WHERE p.id = ?
@@ -353,19 +357,19 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'DELETE' && /^\/api\/admin\/products\/[^/]+$/.test(pathname)) {
     const id = decodeURIComponent(pathname.slice('/api/admin/products/'.length));
-    const existing = db.prepare('SELECT id FROM products WHERE id = ?').get(id);
+    const existing = await db.prepare('SELECT id FROM products WHERE id = ?').get(id);
     if (!existing) return sendJson(res, 404, { error: 'Product not found.' });
-    db.prepare('DELETE FROM products WHERE id = ?').run(id);
+    await db.prepare('DELETE FROM products WHERE id = ?').run(id);
     return sendJson(res, 200, { message: 'Product deleted.' });
   }
 
   // INVENTORY
   if (req.method === 'GET' && pathname === '/api/admin/inventory') {
-    const items = db.prepare(`
+    const items = ((await db.prepare(`
       SELECT p.id, p.name, p.stock_qty, p.low_stock_threshold, p.status, p.price_cents, b.name AS brand_name, c.name AS category_name
       FROM products p JOIN brands b ON b.id = p.brand_id JOIN categories c ON c.id = p.category_id
       ORDER BY p.stock_qty ASC, p.name ASC
-    `).all().map(r => ({
+    `).all())).map(r => ({
       id: r.id,
       name: r.name,
       brandName: r.brand_name,
@@ -380,7 +384,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'PATCH' && /^\/api\/admin\/inventory\/[^/]+$/.test(pathname)) {
     const productId = decodeURIComponent(pathname.slice('/api/admin/inventory/'.length));
-    const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
+    const existing = await db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
     if (!existing) return sendJson(res, 404, { error: 'Product not found.' });
 
     const body = await readJsonBody(req);
@@ -393,10 +397,10 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     }
 
     const now = new Date().toISOString();
-    withTransaction(db, () => {
-      db.prepare('UPDATE products SET stock_qty = ?, low_stock_threshold = ?, status = ?, updated_at = ? WHERE id = ?')
+    await withTransaction(db, async (tx) => {
+      await tx.prepare('UPDATE products SET stock_qty = ?, low_stock_threshold = ?, status = ?, updated_at = ? WHERE id = ?')
         .run(newStock, threshold, nextStatus, now, productId);
-      db.prepare(`
+      await tx.prepare(`
         INSERT INTO inventory_logs (id, product_id, delta, new_stock, reason, changed_by, created_at)
         VALUES (?, ?, ?, ?, 'admin_adjustment', ?, ?)
       `).run('inv-' + generateOpaqueToken(8), productId, newStock - existing.stock_qty, newStock, req.adminUser.id, now);
@@ -405,7 +409,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/inventory/logs') {
-    const logs = db.prepare(`
+    const logs = await db.prepare(`
       SELECT l.*, p.name AS product_name, u.name AS admin_name
       FROM inventory_logs l
       LEFT JOIN products p ON p.id = l.product_id
@@ -418,7 +422,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   // CATEGORIES & BRANDS
   if (req.method === 'GET' && pathname === '/api/admin/categories') {
-    const categories = db.prepare(`
+    const categories = await db.prepare(`
       SELECT c.*, COUNT(p.id) AS product_count
       FROM categories c LEFT JOIN products p ON p.category_id = c.id
       GROUP BY c.id ORDER BY c.display_order ASC, c.name ASC
@@ -431,35 +435,35 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     const name = String(body.name || '').trim();
     if (name.length < 2) return sendJson(res, 400, { error: 'Category name is required.' });
     const slug = slugify(name);
-    const dup = db.prepare('SELECT id FROM categories WHERE name = ? OR slug = ?').get(name, slug);
+    const dup = await db.prepare('SELECT id FROM categories WHERE name = ? OR slug = ?').get(name, slug);
     if (dup) return sendJson(res, 409, { error: 'Category already exists.' });
     const id = 'cat-' + slug;
-    db.prepare('INSERT INTO categories (id, name, slug, description, display_order, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    await db.prepare('INSERT INTO categories (id, name, slug, description, display_order, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(id, name, slug, String(body.description || ''), parseInt(body.displayOrder, 10) || 20, new Date().toISOString());
-    return sendJson(res, 201, { category: db.prepare('SELECT * FROM categories WHERE id = ?').get(id) });
+    return sendJson(res, 201, { category: await db.prepare('SELECT * FROM categories WHERE id = ?').get(id) });
   }
 
   if (req.method === 'PUT' && /^\/api\/admin\/categories\/[^/]+$/.test(pathname)) {
     const id = decodeURIComponent(pathname.slice('/api/admin/categories/'.length));
     const body = await readJsonBody(req);
-    const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+    const existing = await db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
     if (!existing) return sendJson(res, 404, { error: 'Category not found.' });
     const name = body.name ? String(body.name).trim() : existing.name;
-    db.prepare('UPDATE categories SET name = ?, slug = ?, description = ? WHERE id = ?')
+    await db.prepare('UPDATE categories SET name = ?, slug = ?, description = ? WHERE id = ?')
       .run(name, slugify(name), body.description !== undefined ? String(body.description) : existing.description, id);
-    return sendJson(res, 200, { category: db.prepare('SELECT * FROM categories WHERE id = ?').get(id) });
+    return sendJson(res, 200, { category: await db.prepare('SELECT * FROM categories WHERE id = ?').get(id) });
   }
 
   if (req.method === 'DELETE' && /^\/api\/admin\/categories\/[^/]+$/.test(pathname)) {
     const id = decodeURIComponent(pathname.slice('/api/admin/categories/'.length));
-    const count = db.prepare('SELECT COUNT(*) AS c FROM products WHERE category_id = ?').get(id).c;
+    const count = ((await db.prepare('SELECT COUNT(*) AS c FROM products WHERE category_id = ?').get(id))).c;
     if (count > 0) return sendJson(res, 409, { error: `Cannot delete category with ${count} active product(s). Reassign products first.` });
-    db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+    await db.prepare('DELETE FROM categories WHERE id = ?').run(id);
     return sendJson(res, 200, { message: 'Category deleted.' });
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/brands') {
-    const brands = db.prepare(`
+    const brands = await db.prepare(`
       SELECT b.*, COUNT(p.id) AS product_count
       FROM brands b LEFT JOIN products p ON p.brand_id = b.id
       GROUP BY b.id ORDER BY b.name ASC
@@ -472,25 +476,25 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     const name = String(body.name || '').trim();
     if (name.length < 2) return sendJson(res, 400, { error: 'Brand name is required.' });
     const slug = slugify(name);
-    const dup = db.prepare('SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug);
+    const dup = await db.prepare('SELECT id FROM brands WHERE name = ? OR slug = ?').get(name, slug);
     if (dup) return sendJson(res, 409, { error: 'Brand already exists.' });
     const id = 'brand-' + slug;
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO brands (id, name, slug, origin, tagline, description, logo_text, hero_image, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, '', ?)
     `).run(id, name, slug, String(body.origin || ''), String(body.tagline || ''), String(body.description || ''), name.toUpperCase(), new Date().toISOString());
-    return sendJson(res, 201, { brand: db.prepare('SELECT * FROM brands WHERE id = ?').get(id) });
+    return sendJson(res, 201, { brand: await db.prepare('SELECT * FROM brands WHERE id = ?').get(id) });
   }
 
   if (req.method === 'PUT' && /^\/api\/admin\/brands\/[^/]+$/.test(pathname)) {
     const id = decodeURIComponent(pathname.slice('/api/admin/brands/'.length));
-    const existing = db.prepare('SELECT * FROM brands WHERE id = ?').get(id);
+    const existing = await db.prepare('SELECT * FROM brands WHERE id = ?').get(id);
     if (!existing) return sendJson(res, 404, { error: 'Brand not found.' });
     const body = await readJsonBody(req);
     const name = body.name ? String(body.name).trim() : existing.name;
-    db.prepare('UPDATE brands SET name = ?, slug = ?, origin = ?, tagline = ?, description = ? WHERE id = ?')
+    await db.prepare('UPDATE brands SET name = ?, slug = ?, origin = ?, tagline = ?, description = ? WHERE id = ?')
       .run(name, slugify(name), body.origin !== undefined ? String(body.origin) : existing.origin, body.tagline !== undefined ? String(body.tagline) : existing.tagline, body.description !== undefined ? String(body.description) : existing.description, id);
-    return sendJson(res, 200, { brand: db.prepare('SELECT * FROM brands WHERE id = ?').get(id) });
+    return sendJson(res, 200, { brand: await db.prepare('SELECT * FROM brands WHERE id = ?').get(id) });
   }
 
   // ORDERS ADMIN
@@ -499,9 +503,9 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     const statusFilter = urlObj.searchParams.get('status') || 'all';
     const paymentStatusFilter = urlObj.searchParams.get('paymentStatus') || 'all';
 
-    const allOrders = db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all().map(o => {
-      const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(o.id);
-      const latestPayment = db.prepare(`
+    const allOrders = await Promise.all(((await db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all())).map(async o => {
+      const items = await db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(o.id);
+      const latestPayment = await db.prepare(`
         SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC LIMIT 1
       `).get(o.id);
       const effectivePaymentStatus = o.payment_status || (latestPayment ? latestPayment.status : (o.status === 'Cancelled' ? 'Refunded' : 'Pending'));
@@ -530,7 +534,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
         itemsCount: items.reduce((s, i) => s + i.quantity, 0),
         items: items.map(i => ({ name: i.product_name, brand: i.brand_name, size: i.size, qty: i.quantity, price: Number((i.unit_price_cents / 100).toFixed(2)) }))
       };
-    });
+    }));
 
     const metrics = {
       totalOrders: allOrders.length,
@@ -558,9 +562,9 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'GET' && /^\/api\/admin\/orders\/[^/]+$/.test(pathname)) {
     const orderId = decodeURIComponent(pathname.slice('/api/admin/orders/'.length));
-    const o = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+    const o = await db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
     if (!o) return sendJson(res, 404, { error: 'Order not found.' });
-    const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(orderId).map(i => ({
+    const items = ((await db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(orderId))).map(i => ({
       id: i.id,
       productId: i.product_id,
       productName: i.product_name,
@@ -571,7 +575,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       lineTotal: Number((i.line_total_cents / 100).toFixed(2)),
       image: i.image_url
     }));
-    const payments = db.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC').all(orderId).map(p => ({
+    const payments = ((await db.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC').all(orderId))).map(p => ({
       id: p.id,
       gateway: p.gateway,
       razorpayOrderId: p.razorpay_order_id,
@@ -629,15 +633,15 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     if (!ALLOWED_ORDER_STATUSES.includes(status)) {
       return sendJson(res, 400, { error: `Status must be one of: ${ALLOWED_ORDER_STATUSES.join(', ')}` });
     }
-    const o = db.prepare('SELECT * FROM orders WHERE id = ? OR order_number = ?').get(orderRef, orderRef);
+    const o = await db.prepare('SELECT * FROM orders WHERE id = ? OR order_number = ?').get(orderRef, orderRef);
     if (!o) return sendJson(res, 404, { error: 'Order not found.' });
-    db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?').run(status, new Date().toISOString(), o.id);
+    await db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?').run(status, new Date().toISOString(), o.id);
     return sendJson(res, 200, { message: `Order ${o.order_number} marked as ${status}.`, status });
   }
 
   // USERS ADMIN (never expose password_hash!)
   if (req.method === 'GET' && pathname === '/api/admin/users') {
-    const users = db.prepare(`
+    const users = ((await db.prepare(`
       SELECT u.id, u.name, u.email, u.role, u.is_active, u.created_at,
              up.loyalty_points, sp.skin_type,
              COUNT(DISTINCT o.id) AS orders_count,
@@ -648,7 +652,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       LEFT JOIN orders o ON o.user_id = u.id
       GROUP BY u.id
       ORDER BY u.created_at DESC
-    `).all().map(u => ({
+    `).all())).map(u => ({
       id: u.id,
       name: u.name,
       email: u.email,
@@ -665,11 +669,11 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'GET' && /^\/api\/admin\/users\/[^/]+$/.test(pathname)) {
     const userId = decodeURIComponent(pathname.slice('/api/admin/users/'.length));
-    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    const u = await db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
     if (!u) return sendJson(res, 404, { error: 'User not found.' });
-    const prof = db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userId);
-    const skin = db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userId);
-    const orders = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC').all(userId).map(o => ({
+    const prof = await db.prepare('SELECT * FROM user_profiles WHERE user_id = ?').get(userId);
+    const skin = await db.prepare('SELECT * FROM skin_preferences WHERE user_id = ?').get(userId);
+    const orders = ((await db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC').all(userId))).map(o => ({
       id: o.id,
       orderNumber: o.order_number,
       total: Number((o.total_cents / 100).toFixed(2)),
@@ -684,19 +688,19 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     if (userId === req.adminUser.id) {
       return sendJson(res, 400, { error: 'You cannot deactivate or downgrade your own active admin account.' });
     }
-    const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    const existing = await db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
     if (!existing) return sendJson(res, 404, { error: 'User not found.' });
     const body = await readJsonBody(req);
     const nextActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : existing.is_active;
     const nextRole = body.role && ['customer', 'admin'].includes(body.role) ? body.role : existing.role;
-    db.prepare('UPDATE users SET is_active = ?, role = ?, updated_at = ? WHERE id = ?')
+    await db.prepare('UPDATE users SET is_active = ?, role = ?, updated_at = ? WHERE id = ?')
       .run(nextActive, nextRole, new Date().toISOString(), userId);
     return sendJson(res, 200, { message: 'User account updated.', isActive: Boolean(nextActive), role: nextRole });
   }
 
   // REVIEWS MODERATION ADMIN
   if (req.method === 'GET' && pathname === '/api/admin/reviews') {
-    const reviews = db.prepare(`
+    const reviews = await db.prepare(`
       SELECT r.*, p.name AS product_name, u.name AS author_name, u.email AS author_email
       FROM reviews r
       JOIN products p ON p.id = r.product_id
@@ -712,30 +716,30 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     if (!['approved', 'pending', 'hidden'].includes(body.status)) {
       return sendJson(res, 400, { error: 'Invalid review moderation status.' });
     }
-    const r = db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
+    const r = await db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
     if (!r) return sendJson(res, 404, { error: 'Review not found.' });
-    withTransaction(db, () => {
-      db.prepare('UPDATE reviews SET status = ? WHERE id = ?').run(body.status, reviewId);
-      recalculateProductRating(db, r.product_id);
+    await withTransaction(db, async (tx) => {
+      await tx.prepare('UPDATE reviews SET status = ? WHERE id = ?').run(body.status, reviewId);
+      await recalculateProductRating(db, r.product_id);
     });
     return sendJson(res, 200, { message: `Review marked as ${body.status}.` });
   }
 
   if (req.method === 'DELETE' && /^\/api\/admin\/reviews\/[^/]+$/.test(pathname)) {
     const reviewId = decodeURIComponent(pathname.slice('/api/admin/reviews/'.length));
-    const r = db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
+    const r = await db.prepare('SELECT * FROM reviews WHERE id = ?').get(reviewId);
     if (!r) return sendJson(res, 404, { error: 'Review not found.' });
-    withTransaction(db, () => {
-      db.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
-      recalculateProductRating(db, r.product_id);
+    await withTransaction(db, async (tx) => {
+      await tx.prepare('DELETE FROM reviews WHERE id = ?').run(reviewId);
+      await recalculateProductRating(db, r.product_id);
     });
     return sendJson(res, 200, { message: 'Review deleted.' });
   }
 
   // COLLECTIONS MANAGEMENT
   if (req.method === 'GET' && pathname === '/api/admin/collections') {
-    const cols = db.prepare('SELECT * FROM collections ORDER BY name ASC').all();
-    const prods = db.prepare('SELECT id, name, brand_id, image_url, collection_tags_json FROM products').all();
+    const cols = await db.prepare('SELECT * FROM collections ORDER BY name ASC').all();
+    const prods = await db.prepare('SELECT id, name, brand_id, image_url, collection_tags_json FROM products').all();
     const collections = cols.map(c => {
       const assigned = prods
         .filter(p => {
@@ -762,10 +766,10 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     if (!name) return sendJson(res, 400, { error: 'Collection name is required.' });
     const id = body.id ? slugify(body.id) : slugify(name);
     if (!id) return sendJson(res, 400, { error: 'Invalid collection identifier.' });
-    const existing = db.prepare('SELECT id FROM collections WHERE id = ?').get(id);
+    const existing = await db.prepare('SELECT id FROM collections WHERE id = ?').get(id);
     if (existing) return sendJson(res, 409, { error: 'A collection with this slug already exists.' });
     const now = new Date().toISOString();
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO collections (id, name, tagline, description, banner_img, accent, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `).run(id, name, String(body.tagline || ''), String(body.description || ''), String(body.bannerImg || ''), String(body.accent || '#F3DDE0'), now, now);
@@ -774,11 +778,11 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'PUT' && /^\/api\/admin\/collections\/[^/]+$/.test(pathname)) {
     const colId = decodeURIComponent(pathname.slice('/api/admin/collections/'.length));
-    const existing = db.prepare('SELECT * FROM collections WHERE id = ?').get(colId);
+    const existing = await db.prepare('SELECT * FROM collections WHERE id = ?').get(colId);
     if (!existing) return sendJson(res, 404, { error: 'Collection not found.' });
     const body = await readJsonBody(req);
     const now = new Date().toISOString();
-    db.prepare(`
+    await db.prepare(`
       UPDATE collections
       SET name = ?, tagline = ?, description = ?, banner_img = ?, accent = ?, updated_at = ?
       WHERE id = ?
@@ -796,14 +800,14 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'PUT' && /^\/api\/admin\/collections\/[^/]+\/products$/.test(pathname)) {
     const colId = decodeURIComponent(pathname.split('/')[4]);
-    const existing = db.prepare('SELECT * FROM collections WHERE id = ?').get(colId);
+    const existing = await db.prepare('SELECT * FROM collections WHERE id = ?').get(colId);
     if (!existing) return sendJson(res, 404, { error: 'Collection not found.' });
     const body = await readJsonBody(req);
     const productIds = new Set(Array.isArray(body.productIds) ? body.productIds.map(String) : []);
-    const allProds = db.prepare('SELECT id, collection_tags_json FROM products').all();
+    const allProds = await db.prepare('SELECT id, collection_tags_json FROM products').all();
     const now = new Date().toISOString();
     const upd = db.prepare('UPDATE products SET collection_tags_json = ?, updated_at = ? WHERE id = ?');
-    withTransaction(db, () => {
+    await withTransaction(db, async (tx) => {
       for (const p of allProds) {
         let tags = [];
         try { tags = JSON.parse(p.collection_tags_json || '[]'); } catch (_) { tags = []; }
@@ -823,16 +827,16 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'DELETE' && /^\/api\/admin\/collections\/[^/]+$/.test(pathname)) {
     const colId = decodeURIComponent(pathname.slice('/api/admin/collections/'.length));
-    const existing = db.prepare('SELECT id FROM collections WHERE id = ?').get(colId);
+    const existing = await db.prepare('SELECT id FROM collections WHERE id = ?').get(colId);
     if (!existing) return sendJson(res, 404, { error: 'Collection not found.' });
-    db.prepare('DELETE FROM collections WHERE id = ?').run(colId);
+    await db.prepare('DELETE FROM collections WHERE id = ?').run(colId);
     return sendJson(res, 200, { message: 'Collection deleted.' });
   }
 
   // SKINCARE CONCERNS ANALYTICS
   if (req.method === 'GET' && pathname === '/api/admin/concerns') {
-    const prods = db.prepare('SELECT id, name, concerns_json, status FROM products').all();
-    const prefs = db.prepare('SELECT concerns_json FROM skin_preferences').all();
+    const prods = await db.prepare('SELECT id, name, concerns_json, status FROM products').all();
+    const prefs = await db.prepare('SELECT concerns_json FROM skin_preferences').all();
     const map = new Map();
     for (const p of prods) {
       let arr = [];
@@ -858,7 +862,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
   if (req.method === 'GET' && pathname === '/api/admin/recommendations') {
     const skinType = urlObj.searchParams.get('skinType') || 'Combination';
     const concern = urlObj.searchParams.get('concern') || '';
-    const recommendations = recommendProducts(db, {
+    const recommendations = await recommendProducts(db, {
       skinType,
       concerns: concern ? [concern] : [],
       ingredientPrefs: [],
@@ -876,7 +880,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     const page = Math.max(1, parseInt(urlObj.searchParams.get('page'), 10) || 1);
     const limit = Math.min(50, Math.max(1, parseInt(urlObj.searchParams.get('limit'), 10) || 12));
 
-    const statsRow = db.prepare(`
+    const statsRow = await db.prepare(`
       SELECT
         COUNT(*) AS total,
         SUM(CASE WHEN status = 'NEW' THEN 1 ELSE 0 END) AS new_count,
@@ -897,12 +901,12 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       params.push(like, like, like);
     }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const totalFiltered = db.prepare(`SELECT COUNT(*) AS cnt FROM enquiries ${whereSql}`).get(...params).cnt;
+    const totalFiltered = ((await db.prepare(`SELECT COUNT(*) AS cnt FROM enquiries ${whereSql}`).get(...params))).cnt;
     const totalPages = Math.max(1, Math.ceil(totalFiltered / limit));
     const safePage = Math.min(page, totalPages);
     const offset = (safePage - 1) * limit;
 
-    const rows = db.prepare(`
+    const rows = await db.prepare(`
       SELECT * FROM enquiries
       ${whereSql}
       ORDER BY created_at ${sortDir}
@@ -940,7 +944,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'GET' && /^\/api\/admin\/enquiries\/[^/]+$/.test(pathname)) {
     const id = decodeURIComponent(pathname.slice('/api/admin/enquiries/'.length));
-    const r = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(id);
+    const r = await db.prepare('SELECT * FROM enquiries WHERE id = ?').get(id);
     if (!r) return sendJson(res, 404, { error: 'Enquiry not found.' });
     return sendJson(res, 200, {
       enquiry: {
@@ -961,7 +965,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if ((req.method === 'PATCH' || req.method === 'PUT') && /^\/api\/admin\/enquiries\/[^/]+$/.test(pathname)) {
     const id = decodeURIComponent(pathname.slice('/api/admin/enquiries/'.length));
-    const existing = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(id);
+    const existing = await db.prepare('SELECT * FROM enquiries WHERE id = ?').get(id);
     if (!existing) return sendJson(res, 404, { error: 'Enquiry not found.' });
 
     const body = await readJsonBody(req);
@@ -973,12 +977,12 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
     const internalNotes = body.internalNotes !== undefined ? String(body.internalNotes).trim().slice(0, 2000) : existing.internal_notes;
     const now = new Date().toISOString();
 
-    db.prepare(`
+    await db.prepare(`
       UPDATE enquiries SET status = ?, admin_response = ?, internal_notes = ?, updated_at = ?
       WHERE id = ?
     `).run(nextStatus, adminResponse, internalNotes, now, id);
 
-    const updated = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(id);
+    const updated = await db.prepare('SELECT * FROM enquiries WHERE id = ?').get(id);
     return sendJson(res, 200, {
       message: 'Enquiry updated.',
       enquiry: {
@@ -999,15 +1003,15 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
 
   if (req.method === 'DELETE' && /^\/api\/admin\/enquiries\/[^/]+$/.test(pathname)) {
     const id = decodeURIComponent(pathname.slice('/api/admin/enquiries/'.length));
-    const existing = db.prepare('SELECT id FROM enquiries WHERE id = ?').get(id);
+    const existing = await db.prepare('SELECT id FROM enquiries WHERE id = ?').get(id);
     if (!existing) return sendJson(res, 404, { error: 'Enquiry not found.' });
-    db.prepare('DELETE FROM enquiries WHERE id = ?').run(id);
+    await db.prepare('DELETE FROM enquiries WHERE id = ?').run(id);
     return sendJson(res, 200, { message: 'Enquiry deleted.' });
   }
 
   // ADMIN SETTINGS
   if (req.method === 'GET' && pathname === '/api/admin/settings') {
-    const rows = db.prepare('SELECT key, value, updated_at FROM store_settings').all();
+    const rows = await db.prepare('SELECT key, value, updated_at FROM store_settings').all();
     const settings = {};
     rows.forEach(r => { settings[r.key] = r.value; });
     return sendJson(res, 200, { settings, admin: req.adminUser });
@@ -1022,16 +1026,16 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
       VALUES (?, ?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
     `);
-    withTransaction(db, () => {
+    await withTransaction(db, async (tx) => {
       for (const k of allowedKeys) {
         if (body[k] !== undefined) {
-          upsert.run(k, String(body[k]).trim(), now);
+          await upsert.run(k, String(body[k]).trim(), now);
         }
       }
       if (body.newPassword) {
         const cur = String(body.currentPassword || '');
         const np = String(body.newPassword || '');
-        const adminRow = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.adminUser.id);
+        const adminRow = await tx.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.adminUser.id);
         if (!adminRow || !verifyPassword(cur, adminRow.password_hash)) {
           const err = new Error('Current administrator password is incorrect.');
           err.statusCode = 400;
@@ -1042,7 +1046,7 @@ async function handleAdminRoutes(req, res, pathname, urlObj, db) {
           err.statusCode = 400;
           throw err;
         }
-        db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
+        await tx.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
           .run(hashPassword(np), now, req.adminUser.id);
       }
     });

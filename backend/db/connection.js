@@ -1,47 +1,198 @@
 const fs = require('fs');
 const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
+const { Pool } = require('pg');
 const config = require('../config');
 
-let dbInstance = null;
+let sqliteAdapter = null;
+let pgAdapter = null;
 
-function getDb() {
-  if (dbInstance) return dbInstance;
+function translateSqlForPostgres(sql) {
+  let out = String(sql || '');
+  if (/^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+/i.test(out)) {
+    out = out.replace(/^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+/i, 'INSERT INTO ');
+    if (!/\bON\s+CONFLICT\b/i.test(out)) {
+      out = out.replace(/;\s*$/, '') + ' ON CONFLICT DO NOTHING';
+    }
+  }
 
+  let paramIndex = 0;
+  let result = '';
+  let inSingleQuote = false;
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i];
+    if (ch === "'") {
+      if (inSingleQuote && out[i + 1] === "'") {
+        result += "''";
+        i++;
+        continue;
+      }
+      inSingleQuote = !inSingleQuote;
+      result += ch;
+      continue;
+    }
+    if (ch === '?' && !inSingleQuote) {
+      paramIndex += 1;
+      result += `$${paramIndex}`;
+      continue;
+    }
+    result += ch;
+  }
+  return result;
+}
+
+function createPgQueryWrapper(executor) {
+  return {
+    isPostgres: true,
+    prepare(sql) {
+      const pgSql = translateSqlForPostgres(sql);
+      return {
+        async get(...params) {
+          const res = await executor.query(pgSql, params);
+          return res.rows[0] || undefined;
+        },
+        async all(...params) {
+          const res = await executor.query(pgSql, params);
+          return res.rows;
+        },
+        async run(...params) {
+          const res = await executor.query(pgSql, params);
+          return { changes: res.rowCount || 0 };
+        }
+      };
+    },
+    async exec(sql) {
+      await executor.query(String(sql));
+    }
+  };
+}
+
+function getPgPool() {
+  if (!config.DATABASE_URL) {
+    const err = new Error('Cloud PostgreSQL database is not configured. Set DATABASE_URL in environment variables.');
+    err.statusCode = 503;
+    throw err;
+  }
+  if (!globalThis.__gloworaPgPool) {
+    const needsSsl = config.DB_SSL && !/localhost|127\.0\.0\.1/i.test(config.DATABASE_URL);
+    globalThis.__gloworaPgPool = new Pool({
+      connectionString: config.DATABASE_URL,
+      max: 5,
+      idleTimeoutMillis: 15000,
+      connectionTimeoutMillis: 10000,
+      ssl: needsSsl ? { rejectUnauthorized: false } : undefined
+    });
+  }
+  return globalThis.__gloworaPgPool;
+}
+
+function getSqliteAdapter() {
+  if (sqliteAdapter) return sqliteAdapter;
+  if (config.IS_VERCEL) {
+    const err = new Error('Cloud PostgreSQL database is required in Vercel production. Set DATABASE_URL in Vercel Environment Variables.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const { DatabaseSync } = require('node:sqlite');
   const dbDir = path.dirname(config.DB_PATH);
   if (!fs.existsSync(dbDir)) {
     fs.mkdirSync(dbDir, { recursive: true });
   }
-  if (!fs.existsSync(config.UPLOADS_DIR)) {
-    fs.mkdirSync(config.UPLOADS_DIR, { recursive: true });
-  }
+  const rawDb = new DatabaseSync(config.DB_PATH);
+  rawDb.exec('PRAGMA journal_mode = WAL;');
+  rawDb.exec('PRAGMA foreign_keys = ON;');
 
-  dbInstance = new DatabaseSync(config.DB_PATH);
-  dbInstance.exec('PRAGMA journal_mode = WAL;');
-  dbInstance.exec('PRAGMA foreign_keys = ON;');
-  return dbInstance;
+  sqliteAdapter = {
+    isPostgres: false,
+    _raw: rawDb,
+    prepare(sql) {
+      const stmt = rawDb.prepare(sql);
+      return {
+        async get(...params) {
+          return stmt.get(...params);
+        },
+        async all(...params) {
+          return stmt.all(...params);
+        },
+        async run(...params) {
+          return stmt.run(...params);
+        }
+      };
+    },
+    async exec(sql) {
+      rawDb.exec(sql);
+    },
+    async close() {
+      rawDb.close();
+      sqliteAdapter = null;
+    }
+  };
+  return sqliteAdapter;
 }
 
-function withTransaction(db, fn) {
-  db.exec('BEGIN IMMEDIATE');
+function getDb() {
+  if (config.USE_POSTGRES) {
+    if (!pgAdapter) {
+      const pool = getPgPool();
+      pgAdapter = {
+        ...createPgQueryWrapper(pool),
+        _pool: pool,
+        async close() {
+          if (globalThis.__gloworaPgPool) {
+            await globalThis.__gloworaPgPool.end();
+            globalThis.__gloworaPgPool = null;
+          }
+          pgAdapter = null;
+        }
+      };
+    }
+    return pgAdapter;
+  }
+  return getSqliteAdapter();
+}
+
+async function withTransaction(db, fn) {
+  if (db.isPostgres) {
+    const client = await db._pool.connect();
+    const tx = createPgQueryWrapper(client);
+    try {
+      await client.query('BEGIN');
+      const result = await fn(tx);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (_) {
+        // Ignore rollback errors
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  await db.exec('BEGIN IMMEDIATE');
   try {
-    const result = fn();
-    db.exec('COMMIT');
+    const result = await fn(db);
+    await db.exec('COMMIT');
     return result;
   } catch (err) {
     try {
-      db.exec('ROLLBACK');
+      await db.exec('ROLLBACK');
     } catch (_) {
-      // Ignore rollback error if transaction already aborted
+      // Ignore rollback errors
     }
     throw err;
   }
 }
 
-function closeDb() {
-  if (dbInstance) {
-    dbInstance.close();
-    dbInstance = null;
+async function closeDb() {
+  if (pgAdapter) {
+    await pgAdapter.close();
+  }
+  if (sqliteAdapter) {
+    await sqliteAdapter.close();
   }
 }
 
