@@ -1,0 +1,865 @@
+/* ==========================================================================
+   GLOWORA PREMIUM SPIN & WIN PROMOTIONAL BANNER & POPUP MODAL
+   Design: Reference Match (Luminous Pink & Peach Silk Gradient, Deep Berry Typography,
+            Rose Pink CTA, Champagne-Gold Bezel with Pearl Bulbs, Alternating Peach/Pink Wedges)
+   Desktop Frame: EXACTLY 1440px width × 446px height
+   ========================================================================== */
+
+:root {
+  --spin-berry-deep: #520D27;
+  --spin-rose-vibrant: #D82669;
+  --spin-berry-text: #562335;
+  --spin-gold-rim: #D4AF37;
+  --spin-peach-wedge: #FFF1E8;
+  --spin-pink-wedge: #FFD4E2;
+}
+
+/* 1. BANNER WRAPPER & 1440x446 DESKTOP FRAME */
+.glowora-spin-section-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 3.5rem 1.5rem 4rem;
+  background-color: transparent;
+  box-sizing: border-box;
+}
+
+.glowora-spin-banner-frame {
+  width: 1440px;
+  height: 446px;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 28px;
+  background: 
+    radial-gradient(circle at 82% 50%, rgba(255, 246, 238, 0.98) 0%, rgba(255, 222, 234, 0.6) 32%, transparent 68%),
+    linear-gradient(125deg, #FFDEE9 0%, #FFE9DE 24%, #FED3E7 52%, #FFE2ED 75%, #FFE7DC 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 20px 50px rgba(216, 40, 106, 0.12), 0 4px 18px rgba(0, 0, 0, 0.04);
+  position: relative;
+  overflow: hidden; /* Neatly clips bleeding wheel and bubbles */
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+/* FLOWING SILK WAVES OVERLAY */
+.spin-silk-waves {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 3D GLOSSY FLOATING PEARL BUBBLES */
+.spin-floating-bubble {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 232, 242, 0.68) 28%, rgba(255, 192, 218, 0.28) 60%, rgba(255, 242, 250, 0.78) 95%);
+  box-shadow: 
+    inset 0 3px 6px rgba(255, 255, 255, 0.95),
+    inset 0 -5px 12px rgba(216, 40, 106, 0.32),
+    0 12px 28px rgba(216, 40, 106, 0.18);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.bubble-top-left {
+  width: 145px;
+  height: 145px;
+  top: -30px;
+  left: -20px;
+}
+
+.bubble-mid-right {
+  width: 76px;
+  height: 76px;
+  top: 48%;
+  right: 40.5%;
+}
+
+.bubble-bottom-center {
+  width: 105px;
+  height: 105px;
+  bottom: -40px;
+  right: 45.5%;
+}
+
+/* LUMINOUS GOLDEN SPARKLE STARS (✦) */
+.spin-sparkle-star {
+  position: absolute;
+  color: #E2A660;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 0 6px rgba(255, 220, 160, 0.8));
+  line-height: 1;
+  user-select: none;
+}
+
+.star-1 { top: 72px; left: 415px; font-size: 24px; }
+.star-2 { top: 172px; left: 462px; font-size: 26px; }
+.star-3 { top: 298px; left: 595px; font-size: 22px; }
+.star-4 { top: 366px; left: 345px; font-size: 22px; }
+.star-5 { top: 48px; left: 88px; font-size: 18px; }
+
+/* STARBURST FLARE ON WHEEL RIM AT 10 O'CLOCK */
+.spin-rim-flare {
+  position: absolute;
+  top: 130px;
+  left: 36px;
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+  z-index: 6;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 14px rgba(255, 230, 170, 0.95));
+}
+
+/* 2. LEFT CONTENT: EDITORIAL HEADINGS & CTA */
+.spin-banner-content {
+  position: relative;
+  z-index: 3;
+  padding: 0 4.8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: 100%;
+}
+
+.spin-banner-heading {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 3.35rem;
+  line-height: 1.05;
+  font-weight: 600;
+  color: #520D27;
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+
+.spin-banner-subheading {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 3.65rem;
+  line-height: 1.15;
+  font-weight: 500;
+  color: #D82669;
+  margin: 0.15rem 0 1.15rem;
+}
+
+.spin-banner-desc {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: #562335;
+  max-width: 440px;
+  margin: 0 0 1.85rem;
+  font-weight: 400;
+}
+
+.spin-banner-action-row {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+}
+
+.spin-the-wheel-cta-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  background: linear-gradient(90deg, #E62A73 0%, #B81858 100%);
+  color: #FFFFFF;
+  border: none;
+  padding: 0.95rem 2.4rem;
+  border-radius: 9999px;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(216, 38, 105, 0.35);
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+  user-select: none;
+}
+
+.spin-the-wheel-cta-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transform: skewX(-25deg);
+  transition: left 0.65s ease;
+}
+
+.spin-the-wheel-cta-btn:hover::before {
+  left: 140%;
+}
+
+.spin-the-wheel-cta-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(216, 38, 105, 0.45);
+}
+
+/* 3. RIGHT SIDE: LARGE CIRCULAR WHEEL ILLUSTRATION (BLEEDING OUT) */
+.spin-banner-visual {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* The Wheel Graphic Container: 540px diameter, positioned to bleed right/top/bottom */
+.spin-bleed-wheel-wrap {
+  position: absolute;
+  right: -85px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 540px;
+  height: 540px;
+  filter: drop-shadow(-15px 0 40px rgba(180, 50, 95, 0.18));
+  pointer-events: none;
+  user-select: none;
+}
+
+.spin-bleed-wheel-bezel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #FFE8BF 0%, #D4AF37 45%, #947120 100%);
+  padding: 10px;
+  box-sizing: border-box;
+  box-shadow: 
+    inset 0 3px 8px rgba(255, 255, 255, 0.9),
+    inset 0 -4px 10px rgba(90, 30, 50, 0.25),
+    0 12px 36px rgba(180, 50, 95, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Decorative Pearl Bulbs Ring */
+.spin-beaded-studs-ring {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.spin-gold-stud {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #FFF5ED 40%, #E8C9B5 75%, #C29668 100%);
+  box-shadow: 0 1px 3px rgba(80, 20, 40, 0.3), inset 0 0.5px 1px #FFF;
+  border: 0.5px solid #D4AF37;
+  transform: translate(-50%, -50%);
+}
+
+.spin-bleed-wheel-disk {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: inset 0 0 16px rgba(180, 50, 95, 0.15);
+}
+
+.spin-bleed-wheel-disk svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Center Emblem: 3D Pearl Medallion with Gold Bezel */
+.spin-emblem-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #FFFFFF 0%, #FFF6F0 45%, #FDE3D3 75%, #ECC0A4 100%);
+  border: 3.5px solid #D4AF37;
+  box-shadow: 
+    0 8px 24px rgba(180, 50, 95, 0.22),
+    inset 0 3px 6px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 6px rgba(140, 60, 40, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+}
+
+.spin-emblem-icon {
+  font-size: 1.25rem;
+  color: #D4AF37;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+.spin-emblem-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #451025;
+}
+
+/* Decorative pointer at the edge */
+.spin-bleed-pointer {
+  position: absolute;
+  top: 50%;
+  left: -12px;
+  transform: translateY(-50%) rotate(90deg);
+  z-index: 8;
+  filter: drop-shadow(0 4px 8px rgba(65, 72, 58, 0.28));
+}
+
+/* 4. POPUP SPINNING WHEEL MODAL */
+.glowora-wheel-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(41, 35, 33, 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.glowora-wheel-modal-overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.glowora-wheel-modal-dialog {
+  position: relative;
+  background: #FFF9F2;
+  background-image: 
+    radial-gradient(circle at 10% 15%, rgba(243, 221, 224, 0.72) 0%, transparent 45%),
+    radial-gradient(circle at 90% 85%, rgba(246, 216, 200, 0.72) 0%, transparent 45%),
+    linear-gradient(135deg, #FFF9F2 0%, #EDE2D6 65%, #FFF9F2 100%);
+  border-radius: 28px;
+  width: 100%;
+  max-width: 660px;
+  padding: 2.6rem 2.2rem 2.8rem;
+  box-shadow: 0 35px 80px rgba(56, 40, 36, 0.34);
+  border: 1px solid #EDE2D6;
+  text-align: center;
+  transform: scale(0.92) translateY(20px);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+  max-height: 94vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.glowora-wheel-modal-overlay.active .glowora-wheel-modal-dialog {
+  transform: scale(1) translateY(0);
+}
+
+.wheel-modal-close-btn {
+  position: absolute;
+  top: 1.2rem;
+  right: 1.2rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(56, 40, 36, 0.08);
+  border: none;
+  font-size: 1.3rem;
+  color: #382824;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.25s ease;
+  z-index: 10;
+}
+
+.wheel-modal-close-btn:hover {
+  background: rgba(56, 40, 36, 0.16);
+  transform: rotate(90deg);
+}
+
+.wheel-modal-eyebrow {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #C98F91;
+  margin-bottom: 0.4rem;
+}
+
+.wheel-modal-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 2.3rem;
+  line-height: 1.15;
+  color: #382824;
+  margin: 0 0 0.5rem;
+}
+
+.wheel-modal-subtitle {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.98rem;
+  color: #6B5751;
+  margin: 0 auto 1.8rem;
+  max-width: 440px;
+}
+
+/* WHEEL STAGE INSIDE POPUP */
+.wheel-stage-modal {
+  position: relative;
+  width: 380px;
+  height: 380px;
+  margin: 0 auto 1.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wheel-bezel-ring {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #F3EEE8 0%, #E9DFD1 50%, #C8B89E 100%);
+  padding: 14px;
+  box-shadow: 
+    0 25px 60px rgba(65, 72, 58, 0.2),
+    0 8px 24px rgba(65, 72, 58, 0.1),
+    inset 0 2px 5px rgba(255, 255, 255, 0.95),
+    inset 0 -4px 10px rgba(65, 72, 58, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wheel-disk-rotator {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: inset 0 0 12px rgba(65, 72, 58, 0.14);
+  transform: rotate(0deg);
+  transition: transform 5.2s cubic-bezier(0.12, 0.88, 0.22, 1);
+  will-change: transform;
+}
+
+.wheel-disk-rotator svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.wheel-center-medallion {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #F3EEE8 50%, #DFD3C0 100%);
+  border: 3px solid #D5B66B;
+  box-shadow: 
+    0 10px 24px rgba(65, 72, 58, 0.25),
+    inset 0 3px 6px rgba(255, 255, 255, 0.9),
+    inset 0 -3px 6px rgba(65, 72, 58, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.wheel-center-brand {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #382824;
+}
+
+.wheel-center-star {
+  color: #D5B66B;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.wheel-top-pointer {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 6px 12px rgba(65, 72, 58, 0.3));
+  pointer-events: none;
+}
+
+.wheel-pointer-gem {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #FFF 0%, #D5B66B 60%, #8A6E2B 100%);
+  border: 1.5px solid #FFFFFF;
+  margin-bottom: -5px;
+  z-index: 2;
+}
+
+.wheel-pointer-svg {
+  width: 28px;
+  height: 44px;
+}
+
+.spin-action-modal-btn {
+  background: linear-gradient(135deg, #382824 0%, #261B18 100%);
+  color: #FFF9F2;
+  border: 1px solid rgba(201, 143, 145, 0.55);
+  padding: 1.05rem 2.8rem;
+  border-radius: 999px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 10px 25px rgba(56, 40, 36, 0.25);
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.spin-action-modal-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(56, 40, 36, 0.35), 0 0 18px rgba(201, 143, 145, 0.35);
+}
+
+.spin-action-modal-btn:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+  filter: grayscale(0.2);
+}
+
+/* 5. SUB-MODALS: RESULT, AUTH, & VOUCHER */
+.glowora-submodal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(56, 40, 36, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 10005;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.glowora-submodal-overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.glowora-submodal-card {
+  position: relative;
+  background: #FFF9F2;
+  background-image: 
+    radial-gradient(circle at 10% 15%, rgba(243, 221, 224, 0.85) 0%, transparent 45%),
+    radial-gradient(circle at 90% 85%, rgba(246, 216, 200, 0.85) 0%, transparent 45%),
+    linear-gradient(135deg, #FFF9F2 0%, #EDE2D6 65%, #FFF9F2 100%);
+  border-radius: 28px;
+  width: 100%;
+  max-width: 520px;
+  padding: 2.8rem 2.4rem;
+  box-shadow: 0 35px 80px rgba(56, 40, 36, 0.38);
+  border: 1px solid #EDE2D6;
+  text-align: center;
+  transform: scale(0.92) translateY(20px);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+  max-height: 92vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.glowora-submodal-overlay.active .glowora-submodal-card {
+  transform: scale(1) translateY(0);
+}
+
+.submodal-trophy {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #F3DDE0 60%, #C98F91 100%);
+  border: 2px solid #FFFFFF;
+  margin: 0 auto 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.2rem;
+  box-shadow: 0 12px 28px rgba(201, 143, 145, 0.35);
+  animation: bounceTrophy 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.submodal-eyebrow {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #C98F91;
+  margin-bottom: 0.5rem;
+}
+
+.submodal-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 2.4rem;
+  line-height: 1.15;
+  color: #382824;
+  margin: 0 0 0.8rem;
+}
+
+.submodal-reward-pill {
+  display: inline-block;
+  background: linear-gradient(135deg, #F3DDE0 0%, #F6D8C8 100%);
+  border: 1.5px solid #C98F91;
+  padding: 0.8rem 1.8rem;
+  border-radius: 999px;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1.18rem, 2.5vw, 1.45rem);
+  font-weight: 700;
+  color: #382824;
+  margin-bottom: 1.15rem;
+}
+
+.submodal-desc {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: #6B5751;
+  max-width: 420px;
+  margin: 0 auto 1.6rem;
+}
+
+.spin-coupon-box {
+  background: #FFFFFF;
+  border: 2px dashed #C98F91;
+  border-radius: 18px;
+  padding: 1.3rem 1.4rem;
+  margin: 1.5rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-shadow: 0 8px 20px rgba(56, 40, 36, 0.06);
+}
+
+.spin-coupon-details {
+  text-align: left;
+}
+
+.spin-coupon-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #C98F91;
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+
+.spin-coupon-code {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #382824;
+  white-space: nowrap;
+}
+
+.spin-copy-btn {
+  background: #F3DDE0;
+  border: 1px solid #C98F91;
+  color: #382824;
+  padding: 0.65rem 1.2rem;
+  border-radius: 999px;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.spin-copy-btn:hover {
+  background: #382824;
+  color: #FFF9F2;
+}
+
+.spin-copy-btn.copied {
+  background: #2D6A4F;
+  color: #FFFFFF;
+  border-color: #2D6A4F;
+}
+
+.glowora-confetti-canvas-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 10004;
+}
+
+@keyframes bounceTrophy {
+  0% { transform: scale(0.3) rotate(-20deg); opacity: 0; }
+  60% { transform: scale(1.15) rotate(5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* 6. RESPONSIVE BREAKPOINTS */
+@media (max-width: 1440px) {
+  .glowora-spin-banner-frame {
+    width: 100%;
+    border-radius: 24px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .glowora-spin-banner-frame {
+    height: auto;
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding: 3rem 2rem;
+  }
+  .spin-banner-content {
+    padding: 0 1rem;
+    align-items: center;
+  }
+  .spin-banner-heading {
+    font-size: 2.7rem;
+  }
+  .spin-banner-desc {
+    max-width: 580px;
+  }
+  .spin-banner-visual {
+    justify-content: center;
+    margin-top: 2rem;
+    height: 380px;
+  }
+  .spin-bleed-wheel-wrap {
+    position: relative;
+    right: 0;
+    top: 0;
+    transform: none;
+    width: 380px;
+    height: 380px;
+  }
+  .spin-ribbon-track {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .glowora-spin-section-wrap {
+    padding: 2.5rem 1rem 3rem;
+  }
+  .glowora-spin-banner-frame {
+    padding: 2.5rem 1.2rem;
+  }
+  .spin-banner-heading {
+    font-size: 2.2rem;
+  }
+  .spin-banner-desc {
+    font-size: 0.95rem;
+  }
+  .spin-bleed-wheel-wrap {
+    width: 320px;
+    height: 320px;
+  }
+  .wheel-stage-modal {
+    width: 310px;
+    height: 310px;
+  }
+  .wheel-center-medallion {
+    width: 62px;
+    height: 62px;
+  }
+  .glowora-wheel-modal-dialog {
+    padding: 2rem 1.4rem 2.2rem;
+  }
+  .wheel-modal-title {
+    font-size: 1.9rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .spin-banner-heading {
+    font-size: 1.85rem;
+  }
+  .spin-bleed-wheel-wrap {
+    width: 270px;
+    height: 270px;
+  }
+  .wheel-stage-modal {
+    width: 275px;
+    height: 275px;
+  }
+  .spin-coupon-box {
+    flex-direction: column;
+    text-align: center;
+  }
+  .spin-coupon-details {
+    text-align: center;
+  }
+}

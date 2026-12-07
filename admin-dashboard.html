@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base href="/">
+  <title>Admin Dashboard — Dear Skin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/design-system.css">
+  <style>
+    :root {
+      --font-editorial-serif: 'DM Sans', system-ui, -apple-system, sans-serif;
+      --font-primary-heading: 'DM Sans', system-ui, -apple-system, sans-serif;
+      --font-secondary-heading: 'DM Sans', system-ui, -apple-system, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      background: #FFF9F2;
+      color: #382824;
+    }
+    h1, h2, h3, h4, .font-serif {
+      font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .adm-layout {
+      display: flex;
+      min-height: 100vh;
+    }
+    .adm-sidebar {
+      width: 256px;
+      flex-shrink: 0;
+      background: #FFFFFF;
+      border-right: 1px solid #EDE2D6;
+      display: flex;
+      flex-direction: column;
+      padding: 1.4rem 0.9rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 40;
+    }
+    .adm-logo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0.6rem 1.15rem;
+      border-bottom: 1px solid #F3EAE0;
+      margin-bottom: 1rem;
+    }
+    .adm-logo {
+      font-family: 'DM Serif Display', Georgia, serif;
+      font-size: 1.7rem;
+      font-weight: 400;
+      letter-spacing: 0.015em;
+      word-spacing: 0.08em;
+      color: #382824;
+      display: inline-flex;
+      align-items: baseline;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .adm-logo .brand-cap {
+      font-family: 'DM Serif Display', Georgia, serif;
+      font-style: normal;
+      font-weight: 400;
+      font-size: 1.09em;
+      letter-spacing: -0.01em;
+      display: inline-block;
+      line-height: 0.96;
+    }
+    .adm-badge-pill {
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: #F3DDE0;
+      color: #382824;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+    }
+    .adm-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 0.22rem;
+      flex: 1;
+    }
+    .adm-nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.64rem 0.85rem;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: #6B5751;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    .adm-nav-btn:hover {
+      background: #FAF2EA;
+      color: #382824;
+    }
+    .adm-nav-btn.active {
+      background: #382824;
+      color: #FFF9F2;
+      font-weight: 600;
+    }
+    .adm-nav-btn.is-logout {
+      margin-top: 0.6rem;
+      border-top: 1px solid #F3EAE0;
+      padding-top: 0.85rem;
+      color: #9A3333;
+      border-radius: 0 0 10px 10px;
+    }
+    .adm-nav-btn.is-logout:hover {
+      background: #FDF0F0;
+      color: #7A1F1F;
+    }
+    .adm-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .adm-topbar {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid #EDE2D6;
+      padding: 0.9rem 1.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .adm-mobile-toggle {
+      display: none;
+      background: #FFF9F2;
+      border: 1px solid #E5D7C9;
+      border-radius: 8px;
+      padding: 0.42rem 0.65rem;
+      cursor: pointer;
+      color: #382824;
+      font-weight: 700;
+    }
+    .adm-content {
+      padding: 1.65rem 1.75rem 3rem;
+      max-width: 1400px;
+      width: 100%;
+    }
+    .adm-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .adm-card {
+      background: #FFFFFF;
+      border: 1px solid #EDE2D6;
+      border-radius: 16px;
+      padding: 1.25rem 1.35rem;
+      box-shadow: 0 4px 18px rgba(56, 40, 36, 0.035);
+    }
+    .adm-kpi-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #B47578;
+      margin-bottom: 0.35rem;
+    }
+    .adm-kpi-val {
+      font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #382824;
+      line-height: 1.1;
+    }
+    .adm-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .adm-table-wrap {
+      overflow-x: auto;
+    }
+    table.adm-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.87rem;
+    }
+    table.adm-table th {
+      text-align: left;
+      padding: 0.72rem 0.65rem;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #8A716A;
+      border-bottom: 1.5px solid #EDE2D6;
+      white-space: nowrap;
+    }
+    table.adm-table td {
+      padding: 0.72rem 0.65rem;
+      border-bottom: 1px solid #F5EDE4;
+      vertical-align: middle;
+    }
+    .adm-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.56rem 1.1rem;
+      border-radius: 999px;
+      border: 1px solid #382824;
+      background: #382824;
+      color: #FFF9F2;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.18s ease;
+    }
+    .adm-btn:hover { background: #523B35; border-color: #523B35; }
+    .adm-btn-sec {
+      background: #FFF9F2;
+      color: #382824;
+      border-color: #DFCFC0;
+    }
+    .adm-btn-sec:hover { background: #F6ECE2; border-color: #C98F91; }
+    .adm-btn-danger {
+      background: #FDF0F0;
+      color: #9A2C2C;
+      border-color: #E8B8B8;
+    }
+    .adm-btn-danger:hover { background: #F9DCDC; }
+    .adm-btn-sm { padding: 0.34rem 0.78rem; font-size: 0.75rem; }
+    .adm-input, .adm-select, .adm-textarea {
+      width: 100%;
+      padding: 0.58rem 0.85rem;
+      border-radius: 10px;
+      border: 1.5px solid #E5D7C9;
+      background: #FFFDF9;
+      color: #382824;
+      font-family: inherit;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .adm-input:focus, .adm-select:focus, .adm-textarea:focus {
+      border-color: #C98F91;
+      background: #FFFFFF;
+    }
+    .adm-pill {
+      display: inline-block;
+      padding: 0.22rem 0.62rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: #FAF2EA;
+      color: #382824;
+    }
+    .adm-pill.ok { background: #E9F6EE; color: #20623A; }
+    .adm-pill.info { background: #E8F1FB; color: #1D568C; }
+    .adm-pill.warn { background: #FFF5E5; color: #8A5300; }
+    .adm-pill.bad { background: #FDF0F0; color: #8E2C2C; }
+    .adm-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(56, 40, 36, 0.45);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      z-index: 100;
+    }
+    .adm-modal-backdrop.open { display: flex; }
+    .adm-modal {
+      width: 100%;
+      max-width: 720px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #FFFFFF;
+      border-radius: 18px;
+      border: 1px solid #EDE2D6;
+      padding: 1.65rem;
+      box-shadow: 0 24px 64px rgba(56, 40, 36, 0.2);
+    }
+    .adm-toast-wrap {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      z-index: 200;
+    }
+    .adm-toast {
+      background: #382824;
+      color: #FFF9F2;
+      padding: 0.72rem 1.1rem;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      box-shadow: 0 10px 28px rgba(56, 40, 36, 0.22);
+    }
+    @media (max-width: 960px) {
+      .adm-sidebar {
+        position: fixed;
+        left: -270px;
+        transition: left 0.22s ease;
+      }
+      .adm-sidebar.open { left: 0; }
+      .adm-mobile-toggle { display: inline-flex; }
+      .adm-content { padding: 1.15rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="adm-layout">
+    <aside class="adm-sidebar" id="admSidebar" aria-label="Admin Navigation">
+      <div class="adm-logo-row">
+        <span class="adm-logo" aria-label="Dear Skin"><span class="brand-cap">D</span>ear&nbsp;<span class="brand-cap">S</span>kin</span>
+        <span class="adm-badge-pill">Admin</span>
+      </div>
+      <nav class="adm-nav" id="admSidebarNav">
+        <button type="button" class="adm-nav-btn active" data-sec="overview">📊 Dashboard</button>
+        <button type="button" class="adm-nav-btn" data-sec="products">🧴 Products</button>
+        <button type="button" class="adm-nav-btn" data-sec="categories">🏷️ Categories</button>
+        <button type="button" class="adm-nav-btn" data-sec="brands">🏛️ Brands</button>
+        <button type="button" class="adm-nav-btn" data-sec="orders">🛍️ Orders</button>
+        <button type="button" class="adm-nav-btn" data-sec="customers">👥 Customers</button>
+        <button type="button" class="adm-nav-btn" data-sec="enquiries">💬 Enquiries</button>
+        <button type="button" class="adm-nav-btn" data-sec="inventory">📦 Inventory</button>
+        <button type="button" class="adm-nav-btn" data-sec="reviews">⭐ Reviews &amp; Ratings</button>
+        <button type="button" class="adm-nav-btn" data-sec="collections">✨ Collections</button>
+        <button type="button" class="adm-nav-btn" data-sec="concerns">🔬 Skincare Concerns</button>
+        <button type="button" class="adm-nav-btn" data-sec="settings">⚙️ Settings</button>
+        <button type="button" class="adm-nav-btn is-logout" id="admLogoutBtn">🚪 Logout</button>
+      </nav>
+    </aside>
+
+    <div class="adm-main">
+      <header class="adm-topbar">
+        <div style="display:flex;align-items:center;gap:0.8rem;">
+          <button type="button" class="adm-mobile-toggle" id="admMobileMenuBtn" aria-label="Toggle Menu">☰ Menu</button>
+          <div>
+            <div style="font-size:0.68rem;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#C98F91;">Dear Skin Operations Console</div>
+            <div id="admPageTitle" style="font-family:'DM Sans',system-ui,sans-serif;font-size:1.35rem;font-weight:700;letter-spacing:-0.015em;">Dashboard Overview</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+          <span id="admUserBadge" style="font-size:0.84rem;color:#6B5751;">Verifying session...</span>
+          <a href="/" target="_blank" rel="noopener" class="adm-btn adm-btn-sec adm-btn-sm">View Storefront ↗</a>
+        </div>
+      </header>
+
+      <main class="adm-content" id="admMainContent">
+        <div class="adm-card" style="text-align:center;padding:3rem;color:#8A716A;">Loading Dear Skin Admin Dashboard...</div>
+      </main>
+    </div>
+  </div>
+
+  <div class="adm-modal-backdrop" id="admModalBackdrop" role="dialog" aria-modal="true">
+    <div class="adm-modal" id="admModalBody"></div>
+  </div>
+  <div class="adm-toast-wrap" id="admToastWrap"></div>
+
+  <script src="assets/js/api.js?v=20261207"></script>
+  <script src="assets/js/admin-panel.js?v=20261207"></script>
+</body>
+</html>

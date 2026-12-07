@@ -1,0 +1,293 @@
+@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=DM+Serif+Display:ital@0;1&display=swap');
+
+/* ==========================================================================
+   GLOWORA DESIGN SYSTEM TOKENS & BASE STYLING
+   Brand: Glowora — Premium Multi-Brand Skincare & Beauty Marketplace
+   Tagline: "A Softer Way to Glow."
+   ========================================================================== */
+
+:root {
+  /* Official Multi-Brand Marketplace Palette */
+  --color-cream: #FFF9F2;         /* Primary Canvas Background */
+  --color-warm-ivory: #FFF9F2;    /* Primary Canvas Alias */
+  --color-blush-pink: #F3DDE0;    /* Promotional Sections & Soft Badges */
+  --color-soft-peach: #F6D8C8;    /* Skincare Campaign & Warm Highlights */
+  --color-warm-beige: #EDE2D6;    /* Structural Dividers, Borders, Cards */
+  --color-muted-rose: #C98F91;    /* Primary Brand Accent, Highlights, Active States */
+  --color-deep-espresso: #382824; /* Primary Typography, High-Contrast CTAs */
+  --color-white: #FFFFFF;         /* Elevated Cards, Pedestals, Modals */
+
+  /* Legacy & Semantic Aliases */
+  --color-deep-brown: #382824;
+  --color-deep-plum-brown: #382824;
+  --color-muted-brown: #6E5C57;
+  --color-soft-lavender: #EAE3F2;
+  --color-powder-blue: #E2ECF5;
+  --color-pastel-sage: #E2ECE0;
+  --color-butter-yellow: #F6F0D6;
+
+  /* Functional Status Colors */
+  --status-synergy-ink: #2B4E36;
+  --status-synergy-bg: #E4EFE5;
+  --status-synergy-border: #B7D9BF;
+
+  --status-caution-ink: #754415;
+  --status-caution-bg: #FAF0E4;
+  --status-caution-border: #E8CFB0;
+
+  --status-conflict-ink: #7A242B;
+  --status-conflict-bg: #F9E6E8;
+  --status-conflict-border: #E5B4B9;
+
+  /* Typography Families */
+  --font-editorial-serif: 'Bodoni Moda', 'Playfair Display', Georgia, serif;
+  --font-primary-heading: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  --font-secondary-heading: 'Playfair Display', Georgia, serif;
+  --font-body: 'DM Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Elevation Shadows */
+  --shadow-subtle: 0 4px 14px -2px rgba(56, 40, 36, 0.04);
+  --shadow-card: 0 12px 30px -4px rgba(56, 40, 36, 0.06), 0 2px 6px -1px rgba(56, 40, 36, 0.02);
+  --shadow-hover: 0 20px 42px -6px rgba(56, 40, 36, 0.12), 0 4px 14px -2px rgba(56, 40, 36, 0.04);
+  --shadow-drawer: -18px 0 48px rgba(56, 40, 36, 0.16);
+  --shadow-mega: 0 25px 50px -10px rgba(56, 40, 36, 0.12);
+
+  /* Border Radii */
+  --radius-pill: 9999px;
+  --radius-card: 18px;
+  --radius-modal: 24px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  /* Transitions */
+  --transition-fast: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-smooth: 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-slow: 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Reset & Base */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  overflow-x: clip;
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--color-cream);
+  color: var(--color-deep-espresso);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  min-height: 100vh;
+}
+
+/* Typography Hierarchy */
+h1, h2, h3, h4, .font-serif {
+  color: var(--color-deep-espresso);
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-family: var(--font-primary-heading);
+  font-weight: 500;
+  font-size: clamp(2.6rem, 5.2vw, 5rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-family: var(--font-primary-heading);
+  font-weight: 400;
+  font-size: clamp(2rem, 3.6vw, 3.4rem);
+  line-height: 1.18;
+}
+
+h3 {
+  font-family: var(--font-secondary-heading);
+  font-weight: 600;
+  font-size: clamp(1.45rem, 2.2vw, 2rem);
+  line-height: 1.25;
+}
+
+h4 {
+  font-family: var(--font-body);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+p {
+  color: var(--color-muted-brown);
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.eyebrow {
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  font-weight: 700;
+  color: var(--color-muted-rose);
+  display: block;
+}
+
+/* Containers */
+.container {
+  width: 100%;
+  max-width: 1380px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(1.2rem, 3vw, 2.8rem);
+  padding-right: clamp(1.2rem, 3vw, 2.8rem);
+}
+
+.container-narrow {
+  width: 100%;
+  max-width: 920px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.95rem 2rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all var(--transition-smooth);
+  user-select: none;
+}
+
+.btn-primary {
+  background-color: var(--color-deep-espresso);
+  color: var(--color-cream);
+  box-shadow: 0 4px 16px rgba(56, 40, 36, 0.2);
+}
+
+.btn-primary:hover {
+  background-color: #241916;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(56, 40, 36, 0.28);
+}
+
+.btn-secondary {
+  background-color: transparent;
+  color: var(--color-deep-espresso);
+  border-color: var(--color-deep-espresso);
+}
+
+.btn-secondary:hover {
+  background-color: var(--color-blush-pink);
+  border-color: var(--color-deep-espresso);
+  transform: translateY(-2px);
+}
+
+.btn-accent {
+  background-color: var(--color-muted-rose);
+  color: var(--color-white);
+}
+
+.btn-accent:hover {
+  background-color: #b57a7c;
+  transform: translateY(-2px);
+}
+
+.btn-sm {
+  padding: 0.6rem 1.3rem;
+  font-size: 0.8rem;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-blush-pink);
+  color: var(--color-deep-espresso);
+  border: 1px solid rgba(56, 40, 36, 0.1);
+}
+
+.badge-rose {
+  background-color: var(--color-muted-rose);
+  color: var(--color-white);
+  border: none;
+}
+
+.badge-peach {
+  background-color: var(--color-soft-peach);
+  color: var(--color-deep-espresso);
+}
+
+.badge-synergy {
+  background-color: var(--status-synergy-bg);
+  color: var(--status-synergy-ink);
+  border-color: var(--status-synergy-border);
+}
+
+.badge-caution {
+  background-color: var(--status-caution-bg);
+  color: var(--status-caution-ink);
+  border-color: var(--status-caution-border);
+}
+
+.badge-conflict {
+  background-color: var(--status-conflict-bg);
+  color: var(--status-conflict-ink);
+  border-color: var(--status-conflict-border);
+}
+
+/* Card Elevated */
+.card-elevated {
+  background-color: var(--color-white);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-warm-beige);
+  box-shadow: var(--shadow-card);
+  transition: transform var(--transition-smooth), box-shadow var(--transition-smooth);
+}
+
+.card-elevated:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-cream);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-warm-beige);
+  border-radius: 6px;
+  border: 2px solid var(--color-cream);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted-rose);
+}

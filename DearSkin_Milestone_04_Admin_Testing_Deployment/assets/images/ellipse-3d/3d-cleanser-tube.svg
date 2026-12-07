@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <radialGradient id="cShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3B0D24" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#3B0D24" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cTube" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#EAF9F6"/>
+      <stop offset="28%" stop-color="#FFFFFF"/>
+      <stop offset="68%" stop-color="#DDF5EF"/>
+      <stop offset="100%" stop-color="#A8DED3"/>
+    </linearGradient>
+    <linearGradient id="cCrimp" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#BFEAE0"/>
+      <stop offset="32%" stop-color="#FFFFFF"/>
+      <stop offset="72%" stop-color="#A5DCD0"/>
+      <stop offset="100%" stop-color="#79BFB0"/>
+    </linearGradient>
+    <linearGradient id="cCap" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#C98744"/>
+      <stop offset="30%" stop-color="#FFF7DC"/>
+      <stop offset="62%" stop-color="#FFE18D"/>
+      <stop offset="100%" stop-color="#875021"/>
+    </linearGradient>
+  </defs>
+  <!-- Shadow under bottom cap -->
+  <ellipse cx="50" cy="92" rx="23" ry="4.8" fill="url(#cShadow)"/>
+  <!-- Ridged Heat-Seal Crimp at Top -->
+  <rect x="20" y="9" width="60" height="6.5" rx="2" fill="url(#cCrimp)" stroke="#4A182B" stroke-width="0.8"/>
+  <line x1="24" y1="12" x2="76" y2="12" stroke="#79BFB0" stroke-width="0.9"/>
+  <!-- Tapered Clean-Beauty Squeeze Tube Body -->
+  <path d="M22 15 L78 15 L66.5 74 L33.5 74 Z" fill="url(#cTube)" stroke="#4A182B" stroke-width="0.85"/>
+  <!-- Crisp Cream & Plum Editorial Label Band -->
+  <path d="M26.5 29 L73.5 29 L70 54 L30 54 Z" fill="#FFFFFF" opacity="0.95"/>
+  <!-- Aqua Cleanser Dew Drop Motif -->
+  <path d="M50 31.5 C53 35.5, 54 37.8, 50 39.2 C46 37.8, 47 35.5, 50 31.5 Z" fill="#63C7B5"/>
+  <rect x="37" y="42" width="26" height="2.6" rx="1.3" fill="#3B0D24" opacity="0.86"/>
+  <rect x="41" y="47.2" width="18" height="1.8" rx="0.9" fill="#E13F7C" opacity="0.85"/>
+  <!-- Vertical Gloss Highlight -->
+  <path d="M29 16 L36.5 16 L39.5 73 L34.5 73 Z" fill="#FFFFFF" opacity="0.72"/>
+  <!-- Flip-Top Cap at Base -->
+  <path d="M32.5 74 L67.5 74 L65 89 Q50 91 35 89 Z" fill="url(#cCap)" stroke="#4A182B" stroke-width="0.85"/>
+  <!-- Flip-cap finger notch -->
+  <path d="M44 74 Q50 77.5 56 74" fill="none" stroke="#7D491B" stroke-width="1"/>
+</svg>

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <base href="/">
+  <title>Admin Sign In — Dear Skin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/design-system.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(246, 216, 200, 0.55) 0%, transparent 45%),
+        radial-gradient(circle at 88% 82%, rgba(243, 221, 224, 0.65) 0%, transparent 48%),
+        #FFF9F2;
+      color: #382824;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .admin-login-shell {
+      width: 100%;
+      max-width: 440px;
+      background: #FFFFFF;
+      border: 1px solid #EDE2D6;
+      border-radius: 22px;
+      padding: clamp(2rem, 4vw, 2.75rem);
+      box-shadow: 0 24px 60px rgba(56, 40, 36, 0.08);
+    }
+    .admin-brand {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      font-family: 'DM Serif Display', 'Bodoni Moda', Georgia, serif;
+      font-size: 2.15rem;
+      font-weight: 400;
+      letter-spacing: 0.015em;
+      word-spacing: 0.08em;
+      color: #382824;
+      margin-bottom: 1.5rem;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .admin-brand .brand-cap {
+      font-family: 'DM Serif Display', 'Bodoni Moda', Georgia, serif;
+      font-style: normal;
+      font-weight: 400;
+      font-size: 1.09em;
+      letter-spacing: -0.01em;
+      display: inline-block;
+      line-height: 0.96;
+    }
+    .admin-eyebrow {
+      text-align: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #C98F91;
+      margin-bottom: 0.45rem;
+    }
+    .admin-title {
+      font-family: 'Bodoni Moda', Georgia, serif;
+      font-weight: 400;
+      font-size: 1.95rem;
+      line-height: 1.15;
+      text-align: center;
+      margin: 0 0 0.4rem;
+      color: #382824;
+    }
+    .admin-subtitle {
+      text-align: center;
+      font-size: 0.92rem;
+      color: #7A635C;
+      margin: 0 0 1.75rem;
+    }
+    .admin-field {
+      margin-bottom: 1.1rem;
+    }
+    .admin-label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #6B524C;
+      margin-bottom: 0.42rem;
+    }
+    .admin-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .admin-input {
+      width: 100%;
+      padding: 0.78rem 1rem;
+      border-radius: 12px;
+      border: 1.5px solid #E5D7C9;
+      background: #FFFDF9;
+      color: #382824;
+      font-family: inherit;
+      font-size: 0.94rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .admin-input:focus {
+      border-color: #C98F91;
+      box-shadow: 0 0 0 3px rgba(201, 143, 145, 0.18);
+      background: #FFFFFF;
+    }
+    .admin-input.has-toggle {
+      padding-right: 2.85rem;
+    }
+    .admin-pw-toggle {
+      position: absolute;
+      right: 0.65rem;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #7A635C;
+      padding: 0.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+    }
+    .admin-pw-toggle:hover {
+      color: #382824;
+      background: #F6ECE4;
+    }
+    .admin-row-between {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 1.25rem;
+    }
+    .admin-link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #B47578;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .admin-link-btn:hover { color: #382824; }
+    .admin-submit-btn {
+      width: 100%;
+      padding: 0.88rem 1.4rem;
+      border-radius: 999px;
+      border: none;
+      background: #382824;
+      color: #FFF9F2;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background-color 0.22s ease, transform 0.2s ease;
+    }
+    .admin-submit-btn:hover {
+      background: #513A34;
+      transform: translateY(-1px);
+    }
+    .admin-submit-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .admin-alert {
+      border-radius: 12px;
+      padding: 0.78rem 0.95rem;
+      font-size: 0.86rem;
+      line-height: 1.45;
+      margin-bottom: 1.15rem;
+      display: none;
+    }
+    .admin-alert.is-error {
+      display: block;
+      background: #FDF0F0;
+      border: 1px solid #E8B8B8;
+      color: #8E2C2C;
+    }
+    .admin-alert.is-success {
+      display: block;
+      background: #EFF8F2;
+      border: 1px solid #BDE0C9;
+      color: #24633D;
+    }
+    .admin-footer-note {
+      margin-top: 1.5rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid #F1E7DC;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #8A716A;
+    }
+  </style>
+</head>
+<body>
+  <main class="admin-login-shell">
+    <div class="admin-brand" aria-label="Dear Skin"><span class="brand-cap">D</span>ear&nbsp;<span class="brand-cap">S</span>kin</div>
+    <div class="admin-eyebrow">Protected Store Console</div>
+    <h1 class="admin-title" id="adminLoginTitle">Welcome to Dear Skin Admin</h1>
+    <p class="admin-subtitle" id="adminLoginSubtitle">Manage your beauty store with ease.</p>
+
+    <div id="adminAuthAlert" class="admin-alert" role="alert"></div>
+
+    <!-- Admin Sign In Form -->
+    <form id="adminLoginForm" novalidate>
+      <div class="admin-field">
+        <label class="admin-label" for="adminEmail">Administrator Email</label>
+        <input class="admin-input" type="email" id="adminEmail" name="email" autocomplete="username" placeholder="Enter administrator email" required>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="adminPassword">Password</label>
+        <div class="admin-input-wrap">
+          <input class="admin-input has-toggle" type="password" id="adminPassword" name="password" autocomplete="current-password" placeholder="Enter password" required>
+          <button type="button" class="admin-pw-toggle" id="toggleAdminPwBtn" aria-label="Show password" title="Toggle password visibility">
+            <svg id="eyeIconShow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg id="eyeIconHide" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+              <line x1="1" y1="1" x2="23" y2="23"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="admin-row-between">
+        <button type="button" class="admin-link-btn" id="showAdminForgotBtn">Forgot password?</button>
+      </div>
+      <button type="submit" class="admin-submit-btn" id="adminLoginSubmitBtn">Sign In</button>
+    </form>
+
+    <!-- Admin Forgot / Reset Password Form -->
+    <form id="adminForgotForm" style="display:none;" novalidate>
+      <div class="admin-field">
+        <label class="admin-label" for="adminForgotEmail">Administrator Email</label>
+        <input class="admin-input" type="email" id="adminForgotEmail" placeholder="Enter administrator email" required>
+      </div>
+      <div id="adminResetFields" style="display:none;">
+        <div class="admin-field">
+          <label class="admin-label" for="adminResetToken">Reset Token</label>
+          <input class="admin-input" type="text" id="adminResetToken" placeholder="Paste reset token">
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="adminNewPassword">New Password (min 8 chars)</label>
+          <input class="admin-input" type="password" id="adminNewPassword" placeholder="Enter new password">
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="adminConfirmPassword">Confirm New Password</label>
+          <input class="admin-input" type="password" id="adminConfirmPassword" placeholder="Confirm new password">
+        </div>
+      </div>
+      <button type="submit" class="admin-submit-btn" id="adminForgotSubmitBtn">Request Reset Token</button>
+      <div style="text-align:center;margin-top:1rem;">
+        <button type="button" class="admin-link-btn" id="backToAdminLoginBtn">← Back to Admin Sign In</button>
+      </div>
+    </form>
+
+    <div class="admin-footer-note">
+      Dear Skin Administration • Role-Based Server Authorization
+    </div>
+  </main>
+
+  <script src="assets/js/api.js"></script>
+  <script>
+    (function () {
+      const loginForm = document.getElementById('adminLoginForm');
+      const forgotForm = document.getElementById('adminForgotForm');
+      const alertBox = document.getElementById('adminAuthAlert');
+      const titleEl = document.getElementById('adminLoginTitle');
+      const subEl = document.getElementById('adminLoginSubtitle');
+      const pwInput = document.getElementById('adminPassword');
+      const togglePwBtn = document.getElementById('toggleAdminPwBtn');
+      const eyeShow = document.getElementById('eyeIconShow');
+      const eyeHide = document.getElementById('eyeIconHide');
+      const resetFields = document.getElementById('adminResetFields');
+      const forgotSubmitBtn = document.getElementById('adminForgotSubmitBtn');
+      let resetMode = false;
+
+      function showAlert(msg, type) {
+        alertBox.className = 'admin-alert ' + (type === 'success' ? 'is-success' : 'is-error');
+        alertBox.textContent = msg;
+      }
+      function clearAlert() {
+        alertBox.className = 'admin-alert';
+        alertBox.textContent = '';
+      }
+
+      // Redirect to dashboard if already authenticated as admin
+      if (window.GloworaAPI && window.GloworaAPI.adminAuth) {
+        window.GloworaAPI.adminAuth.me().then(res => {
+          if (res && res.authenticated && res.admin && res.admin.role === 'admin') {
+            window.location.replace('/admin/dashboard');
+          }
+        }).catch(() => {});
+      }
+
+      togglePwBtn.addEventListener('click', () => {
+        const isHidden = pwInput.type === 'password';
+        pwInput.type = isHidden ? 'text' : 'password';
+        eyeShow.style.display = isHidden ? 'none' : 'block';
+        eyeHide.style.display = isHidden ? 'block' : 'none';
+        togglePwBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+      });
+
+      document.getElementById('showAdminForgotBtn').addEventListener('click', () => {
+        clearAlert();
+        loginForm.style.display = 'none';
+        forgotForm.style.display = 'block';
+        titleEl.textContent = 'Reset Admin Password';
+        subEl.textContent = 'Verify your administrator email to reset your password.';
+      });
+
+      document.getElementById('backToAdminLoginBtn').addEventListener('click', () => {
+        clearAlert();
+        forgotForm.style.display = 'none';
+        loginForm.style.display = 'block';
+        resetFields.style.display = 'none';
+        forgotSubmitBtn.textContent = 'Request Reset Token';
+        resetMode = false;
+        titleEl.textContent = 'Welcome to Dear Skin Admin';
+        subEl.textContent = 'Manage your beauty store with ease.';
+      });
+
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlert();
+        const email = document.getElementById('adminEmail').value.trim();
+        const password = pwInput.value;
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showAlert('Please enter a valid administrator email address.', 'error');
+          return;
+        }
+        if (!password) {
+          showAlert('Please enter your administrator password.', 'error');
+          return;
+        }
+
+        const btn = document.getElementById('adminLoginSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Signing In...';
+        try {
+          const res = await window.GloworaAPI.adminAuth.login({ email, password });
+          if (res && res.admin && res.admin.role === 'admin') {
+            window.location.replace('/admin/dashboard');
+            return;
+          }
+          showAlert('Administrator access could not be verified.', 'error');
+        } catch (err) {
+          showAlert(err.message || 'Invalid administrator email or password.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In';
+        }
+      });
+
+      forgotForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlert();
+        if (!resetMode) {
+          const email = document.getElementById('adminForgotEmail').value.trim();
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showAlert('Please enter a valid administrator email address.', 'error');
+            return;
+          }
+          forgotSubmitBtn.disabled = true;
+          try {
+            const res = await window.GloworaAPI.adminAuth.forgotPassword(email);
+            resetMode = true;
+            resetFields.style.display = 'block';
+            forgotSubmitBtn.textContent = 'Update Password';
+            if (res.resetTokenPreview) {
+              document.getElementById('adminResetToken').value = res.resetTokenPreview;
+              showAlert('Reset token generated. Enter your new password below.', 'success');
+            } else {
+              showAlert(res.message || 'Check your administrator inbox for the reset token.', 'success');
+            }
+          } catch (err) {
+            showAlert(err.message || 'Unable to process reset request.', 'error');
+          } finally {
+            forgotSubmitBtn.disabled = false;
+          }
+        } else {
+          const token = document.getElementById('adminResetToken').value.trim();
+          const password = document.getElementById('adminNewPassword').value;
+          const confirmPassword = document.getElementById('adminConfirmPassword').value;
+          if (!token || password.length < 8 || password !== confirmPassword) {
+            showAlert('Provide the reset token and matching passwords (minimum 8 characters).', 'error');
+            return;
+          }
+          forgotSubmitBtn.disabled = true;
+          try {
+            const res = await window.GloworaAPI.adminAuth.resetPassword({ token, password, confirmPassword });
+            showAlert(res.message || 'Password updated. You can now sign in.', 'success');
+            setTimeout(() => document.getElementById('backToAdminLoginBtn').click(), 1200);
+          } catch (err) {
+            showAlert(err.message || 'Unable to reset password.', 'error');
+          } finally {
+            forgotSubmitBtn.disabled = false;
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

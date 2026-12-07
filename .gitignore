@@ -1,0 +1,9 @@
+node_modules/
+data/
+assets/uploads/
+.env
+scratch/
+dist/
+DearSkin_Milestone_Submission/
+*.db
+*.log
