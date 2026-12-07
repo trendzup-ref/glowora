@@ -40,30 +40,47 @@ function translateSqlForPostgres(sql) {
   return result;
 }
 
-function createPgQueryWrapper(executor) {
+function createPgQueryWrapper(executor, serialize = false) {
+  let queue = Promise.resolve();
+  const runSerialized = (fn) => {
+    if (!serialize) return fn();
+    const next = queue.then(fn, fn);
+    queue = next.catch(() => {});
+    return next;
+  };
+
   return {
     isPostgres: true,
     prepare(sql) {
       const pgSql = translateSqlForPostgres(sql);
       return {
         async get(...params) {
-          const res = await executor.query(pgSql, params);
+          const res = await runSerialized(() => executor.query(pgSql, params));
           return res.rows[0] || undefined;
         },
         async all(...params) {
-          const res = await executor.query(pgSql, params);
+          const res = await runSerialized(() => executor.query(pgSql, params));
           return res.rows;
         },
         async run(...params) {
-          const res = await executor.query(pgSql, params);
+          const res = await runSerialized(() => executor.query(pgSql, params));
           return { changes: res.rowCount || 0 };
         }
       };
     },
     async exec(sql) {
-      await executor.query(String(sql));
+      await runSerialized(() => executor.query(String(sql)));
     }
   };
+}
+
+function normalizePgConnectionString(rawUrl) {
+  const str = String(rawUrl || '').trim();
+  if (!str) return str;
+  if (/sslmode=/i.test(str) && !/uselibpqcompat=/i.test(str)) {
+    return str + (str.includes('?') ? '&' : '?') + 'uselibpqcompat=true';
+  }
+  return str;
 }
 
 function getPgPool() {
@@ -73,9 +90,10 @@ function getPgPool() {
     throw err;
   }
   if (!globalThis.__gloworaPgPool) {
-    const needsSsl = config.DB_SSL && !/localhost|127\.0\.0\.1/i.test(config.DATABASE_URL);
+    const connStr = normalizePgConnectionString(config.DATABASE_URL);
+    const needsSsl = config.DB_SSL && !/localhost|127\.0\.0\.1/i.test(connStr);
     globalThis.__gloworaPgPool = new Pool({
-      connectionString: config.DATABASE_URL,
+      connectionString: connStr,
       max: 5,
       idleTimeoutMillis: 15000,
       connectionTimeoutMillis: 10000,
@@ -154,7 +172,7 @@ function getDb() {
 async function withTransaction(db, fn) {
   if (db.isPostgres) {
     const client = await db._pool.connect();
-    const tx = createPgQueryWrapper(client);
+    const tx = createPgQueryWrapper(client, true);
     try {
       await client.query('BEGIN');
       const result = await fn(tx);

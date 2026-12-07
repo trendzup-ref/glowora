@@ -1,4 +1,4 @@
-﻿const config = require('../config');
+const config = require('../config');
 const { getDb, withTransaction } = require('./connection');
 const { runMigrations } = require('./schema');
 const { hashPassword, slugify } = require('../security');
@@ -32,6 +32,13 @@ function normalizeCategoryName(raw) {
 
 async function seedDatabase(db = getDb()) {
   await runMigrations(db);
+
+  const seedVer = await db.prepare("SELECT value FROM store_settings WHERE key = 'seed_version'").get();
+  const prodCountRow = await db.prepare('SELECT COUNT(*) AS c FROM products').get();
+  if (seedVer && seedVer.value === '2026-12-07' && Number((prodCountRow && prodCountRow.c) || 0) > 0) {
+    return;
+  }
+
   const now = new Date().toISOString();
 
   await withTransaction(db, async (tx) => {
@@ -428,7 +435,11 @@ async function seedDatabase(db = getDb()) {
     await upsertSetting.run('store_name', 'Dear Skin', now);
     await upsertSetting.run('support_email', 'concierge@glowora.com', now);
     await upsertSetting.run('free_shipping_threshold', '35', now);
-    await upsertSetting.run('promo_banner_text', 'Complimentary Deluxe K-Beauty Minis on orders over $65 â€¢ Free Carbon-Neutral Express Shipping', now);
+    await upsertSetting.run('promo_banner_text', 'Complimentary Deluxe K-Beauty Minis on orders over $65 • Free Carbon-Neutral Express Shipping', now);
+    await tx.prepare(`
+      INSERT INTO store_settings (key, value, updated_at) VALUES ('seed_version', '2026-12-07', ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `).run(now);
   });
 }
 

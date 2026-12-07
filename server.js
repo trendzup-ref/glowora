@@ -88,15 +88,17 @@ function createGloworaRequestHandler(dbInstance = null) {
 
       const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       const pathname = decodeURIComponent(urlObj.pathname);
+      const needsDb = pathname.startsWith('/api/') || pathname.toLowerCase().startsWith('/admin');
 
-      if (config.IS_VERCEL && !config.USE_POSTGRES && (pathname.startsWith('/api/') || pathname.startsWith('/admin'))) {
-        return sendJson(res, 503, {
-          error: 'Cloud PostgreSQL database is not configured. Set DATABASE_URL (Neon or Supabase PostgreSQL) in Vercel Environment Variables.'
-        });
-      }
-
-      if (!db) {
-        db = await getReadyDb();
+      if (needsDb) {
+        if (config.IS_VERCEL && !config.USE_POSTGRES) {
+          return sendJson(res, 503, {
+            error: 'Cloud PostgreSQL database is not configured. Set DATABASE_URL (Neon or Supabase PostgreSQL) in Vercel Environment Variables.'
+          });
+        }
+        if (!db) {
+          db = await getReadyDb();
+        }
       }
 
       // Health endpoint for deployment monitoring
